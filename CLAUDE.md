@@ -51,6 +51,11 @@ Roles:
 5. Small integration fixes only where a conflict or a broken test requires them; anything bigger goes back to the owning session or Main.
 6. Log the result in `docs/progress.md`.
 
+**The Integrator is the hub for all sessions:**
+- Every session (Main and A–D) sends its finished-step reports and 📌 commit checkpoints to the **Integrator** with SendMessage (`to`: the Integrator's session id, which the user gives you), not to the planning session.
+- The Integrator checks the work (scope, tests, conflicts), then gives the user the commit / merge / push commands. When the user says "committed", the Integrator tells the session to continue.
+- Sessions A–D are **started by the Integrator**, so their reports come straight to it.
+
 **Boundary rules:**
 - Use other areas only through `src/ports/*` and `src/contracts/*`. Never import from another session's feature folder.
 - Need a new table, function, port, shared component or package? **Stop.** Append a request under "Contract change requests" in `docs/progress.md` and tell the user. Main decides.
