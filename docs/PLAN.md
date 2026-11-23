@@ -43,7 +43,7 @@ The click-through keeps everything in one browser object, so it takes shortcuts 
 | Every item carries `cost`/`min`, every repair code carries `cost`, all loaded on every screen | Costs live only in `private.*`. Public rows (`items`, `price_codes`, `repair_codes`) have no cost columns. The owner sees a cost only through `reveal_cost` after the PIN. |
 | Bill sends `cost`/`min` per line; coded items get a default price of `min × 1.15` | The phone sends only kind, item/code, qty and price sold at (plus name + CP for on-spot). `record_bill` looks up cost and min on the server and writes them to `private.sale_line_costs`. The default price is `price_codes.price` or `items.price`. |
 | Cost PIN compared in the browser (`settings.pin`) | `reveal_cost(target, pin)` checks a bcrypt hash on the server: 5 wrong tries lock it for 5 min, and every attempt is audited. The PIN never reaches the browser. Changing it needs the old PIN; "Forgot" needs the login password **and** an email code. |
-| Login by typing any name; owner code `K7P-4QX-9MZ` hard-coded | Supabase Auth with a password. Owner: `send-code`/`verify-code` (hashed 9-character code, 10 min, single use, 5 tries, 5 codes/hour), and the device is recorded in `private.verified_devices`. Every owner-only function checks for a verified session. |
+| Login by typing any name; owner code `K7P-4QX-9MZ` hard-coded | Supabase Auth with a password. Owner: `send-code` emails the code, `verify_login_code` checks it in SQL (hashed 9-character code, 10 min, single use, 5 tries, 5 codes/hour), and the device is recorded in `private.verified_devices`. Every owner-only function checks for a verified session. |
 | Undo restores the previous browser state | Undo calls a checked function (`void_bill` by the same worker within 10 minutes, `restore_preorder`, …), which is logged. The phone never rewrites stock or totals. |
 | Stock qty, udhar, pre-order status, prices edited directly in state | Only through checked functions: `record_bill`, `restock`, `reorder_done`, `pay_udhar`, `edit_price` (new < current and ≥ already paid, reason required), `preorder_bought`, `preorder_deliver` (advance ≤ final ≤ total), `delete_preorder` (soft). The server sets user and time and rejects qty ≤ 0, price < 0, stock < 0. |
 | Activity log written by the screen | Written by database triggers and functions into `private.audit_log` (insert-only). The owner reads it through `audit_list`. |
@@ -87,7 +87,7 @@ The owner reviewed prototype v1 (`D:\client-project-2`: React + Vite + Tailwind,
 | App | React 18 + Vite + TypeScript + Tailwind, UI ported from the approved click-through |
 | Online data + login | **Supabase free tier**: Postgres, Auth (password login), Realtime (owner sees worker sales live) |
 | Privacy & security | **Row Level Security** + a private schema for costs, an owner 2-step login with a code emailed to his Gmail, checked write functions, an audit log, strict security headers and encrypted backups (see Security). |
-| Email codes | Supabase Edge Functions `send-code` / `verify-code` (plus `manage-worker` for worker accounts) sending through **Gmail SMTP** from a **dedicated sending Gmail** (2-Step on, App Password stored only in Supabase secrets, port 465 SSL). Fallback: Resend (only the mail-sending file changes). CORS limited to the app's domain. |
+| Email codes | Supabase Edge Function `send-code` (plus `manage-worker` for worker accounts; codes are checked in SQL) sending through **Gmail SMTP** from a **dedicated sending Gmail** (2-Step on, App Password stored only in Supabase secrets, port 465 SSL). Fallback: Resend (only the mail-sending file changes). CORS limited to the app's domain. |
 | On the phone | **Installable web app (PWA)** via `vite-plugin-pwa`: "Add to Home screen" gives an app icon and full screen, no Play Store |
 | Hosting | **Cloudflare Pages** (free: unlimited bandwidth, 500 builds/month, no pausing; commercial use per Cloudflare terms; check once before go-live). Chosen over Netlify (credit cap pauses the site) and Vercel (free Hobby plan is non-commercial only). |
 | WhatsApp | **`wa.me` links (free)**: the app opens WhatsApp with the customer's chat and the message already typed; the user taps Send. Meta Cloud API is an **optional later upgrade**. |
@@ -369,7 +369,7 @@ The same screens: the tab bar becomes a left sidebar, lists become tables, and s
    - git and docs; contracts + ports (mock + Supabase);
    - shared UI + app shell + role guard;
    - SQL schema, RLS, checked functions, audit, security tests;
-   - Edge Functions (`send-code`, `verify-code`, `manage-worker`); headers;
+   - Edge Functions (`send-code`, `manage-worker`); headers;
    - deploy "hello + login" to Cloudflare Pages against the test project.
 1. **Stage 1 (A–D in parallel, mock mode):** every screen from the click-through. CHECKPOINT 1 (by the Integrator) = owner demo on his phone.
 2. **Stage 2:** switch to the test Supabase project, apply the owner's feedback, run the security checks. CHECKPOINT 2 = two-phone test.

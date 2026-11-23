@@ -27,7 +27,7 @@
    - RLS default deny;
    - checked functions: `record_bill` (stock / repair / spot / preorder lines), `void_bill`, `restock`, `reorder_done`, `edit_price` (udhar + pre-order bargain), `pay_udhar`, `preorder_bought`, `preorder_deliver`, `delete_preorder`, `add_expense`, `search_customers`, `reveal_cost`, `set_cost_pin`, owner analytics (incl. by kind and repairs by code);
    - audit log triggers; `supabase/tests/*.sql` security tests.
-4. `supabase/functions/send-code` + `verify-code` (Gmail SMTP, port 465) + `manage-worker`; CORS = `APP_ORIGINS` only.
+4. `supabase/functions/send-code` (Gmail SMTP, port 465) + `manage-worker`; CORS = `APP_ORIGINS` only. Codes are checked in SQL (`verify_login_code`), so no `verify-code` function.
 5. `src/contracts/*.ts` (types) and `src/ports/*.ts` (every data call; mock mode with deterministic sample data, Supabase mode for real).
 6. Shared UI in "Counter Calm", ported from `clickthrough/src/ui.tsx` + `components/`: tab bar, sheet (portal, no slide animation), list row, stat tile, segmented control, pill, toast with undo, empty state, CostReveal (masked + ⓘ + server PIN), category chips, CustomerPicker, PriceEditSheet, ExpenseSheet, SaleLineRow, StockBrowser + ItemPickerSheet, ReorderList + AddReorderSheet, NewPreorderSheet.
 7. App shell: login, owner code screen, role guard, owner and worker tab bars with placeholder pages per session.

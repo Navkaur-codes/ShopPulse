@@ -27,7 +27,7 @@ A phone-first app for one mobile repair and accessories shop: **two logins (Owne
 ## 3. Architecture (one screen)
 React 18 + Vite + TypeScript + Tailwind, installable web app (PWA)
 → `src/ports/*` (one data layer; `VITE_DATA_MODE=mock|supabase`)
-→ Supabase (Postgres + RLS + Auth + Realtime) + Edge Functions (`send-code`, `verify-code` via Gmail SMTP; `manage-worker` for worker accounts)
+→ Supabase (Postgres + RLS + Auth + Realtime) + Edge Functions (`send-code` via Gmail SMTP; `manage-worker` for worker accounts); codes are checked in SQL (`verify_login_code`)
 → hosted on Cloudflare Pages (free). Owner screens update live via Realtime. WhatsApp = `wa.me` links (user taps Send).
 
 Roles:

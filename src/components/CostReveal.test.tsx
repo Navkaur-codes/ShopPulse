@@ -9,7 +9,7 @@ afterEach(cleanup)
 
 it('the cost is not in the page until the PIN is accepted', async () => {
   await api.auth.signIn('owner', 'x')
-  await api.auth.verifyCode(MOCK_CODE, 'login')
+  await api.auth.verifyLogin(MOCK_CODE)
   render(<AppStateProvider><CostReveal name="F1 · Folder change" target={{ kind: 'repair', code: 'F1' }} /></AppStateProvider>)
   expect(document.body.textContent).not.toMatch(/950/)
 

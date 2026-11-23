@@ -5,7 +5,7 @@ import { createMockPorts, MOCK_CODE } from '.'
 let clock = new Date(2026, 10, 23, 15, 0)
 let api: Ports
 const asWorker = () => api.auth.signIn('aman', 'x')
-const asOwner = async () => { await api.auth.signIn('owner', 'x'); await api.auth.verifyCode(MOCK_CODE, 'login') }
+const asOwner = async () => { await api.auth.signIn('owner', 'x'); await api.auth.verifyLogin(MOCK_CODE) }
 
 beforeEach(() => {
   clock = new Date(2026, 10, 23, 15, 0)
@@ -30,8 +30,8 @@ describe('privacy', () => {
   it('owner data stays locked until the email code is entered', async () => {
     await api.auth.signIn('owner', 'x')
     await expect(api.owner.period('2026-01-01', '2027-01-01')).rejects.toThrow('email code')
-    await expect(api.auth.verifyCode('AAAAAAAAA', 'login')).rejects.toThrow('not right')
-    await api.auth.verifyCode('K7P-4QX-9MZ', 'login')
+    await expect(api.auth.verifyLogin('AAAAAAAAA')).rejects.toThrow('not right')
+    await api.auth.verifyLogin('K7P-4QX-9MZ')
     await expect(api.owner.period('2026-01-01', '2027-01-01')).resolves.toBeTruthy()
   })
   it('wrong PINs are logged and lock after 5 tries', async () => {

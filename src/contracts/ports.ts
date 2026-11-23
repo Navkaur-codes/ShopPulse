@@ -44,8 +44,8 @@ export interface Ports {
     signOutEverywhere(): Promise<void>
     /** Emails a 9-character code to the owner; returns the masked address. */
     sendCode(purpose: CodePurpose): Promise<{ sentTo: string }>
-    /** For 'login', marks this device verified. */
-    verifyCode(code: string, purpose: CodePurpose): Promise<void>
+    /** Checks the login code and marks this device verified. (PIN and worker codes are checked by the call that uses them.) */
+    verifyLogin(code: string): Promise<void>
   }
   catalog: {
     categories(): Promise<Category[]>

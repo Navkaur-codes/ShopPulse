@@ -36,7 +36,7 @@ Do Stage 0 exactly as listed in claude-progressive.md "Stage 0 goals":
    private schema for every cost/PIN/code/audit table, RLS default deny, checked functions (record_bill, void_bill,
    restock, reorder_done, edit_price, pay_udhar, preorder_bought, preorder_deliver, add_expense, reveal_cost,
    set_cost_pin, owner analytics incl. by kind and repairs by code), audit log triggers, SQL security tests.
-4) Edge Functions send-code / verify-code / manage-worker (Gmail SMTP port 465, CORS = APP_ORIGINS only).
+4) Edge Functions send-code / manage-worker (Gmail SMTP port 465, CORS = APP_ORIGINS only); codes checked in SQL.
 5) src/contracts + src/ports with mock mode (deterministic sample data, ~90 days of bills) and supabase mode.
 6) Shared UI ported from clickthrough/src/ui.tsx + components/ (no demo controls): Sheet via portal, CategoryFilter,
    CustomerPicker, CostReveal (ⓘ + server PIN), PriceEditSheet, ExpenseSheet, SaleLineRow, StockBrowser, ReorderList.

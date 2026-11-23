@@ -74,6 +74,21 @@
   - `CustomerPicker` works with `Customer` objects, not ids;
   - `StockBrowser` has no "Recent" chips yet; Session A asks for them in Stage 3.
 
+### 2026-11-23 · Main · Stage 0 (step 6: SQL + Supabase ports)
+- Done:
+  - `supabase/schema.sql`: every table from PLAN "Data model"; costs, PIN, codes, devices and the audit log in `private`; one `codes` registry so stock and repair codes can't clash; configuration rows only (categories, phone models, templates, settings). No shop data.
+  - `supabase/functions.sql`: ~60 checked `security definer` functions. Each one checks the caller (active profile, live session; owner = verified device), takes user and time from the login and validates every number. Audit triggers on cost and account changes; the audit log is append-only even for the database owner.
+  - `supabase/policies.sql`: default deny. No direct table access for `anon`/`authenticated` (Supabase's default grants are revoked). `private` is closed. Functions are executable by signed-in users only; `issue_login_code` and `add_worker_profile` only by the service role. Realtime only on `shop_events`, a timestamp row with no data.
+  - `supabase/tests/security.sql`: one rolled-back transaction covering a logged-out visitor, a worker, an owner without the code, a verified owner, a lost phone and a disabled worker, plus a run of every owner flow.
+  - `src/ports/supabase`: the same `Ports`, implemented with RPC and Edge Function calls; `VITE_DATA_MODE=supabase` selects it. A supabase build contains no mock data.
+- Design changes:
+  - wrong PINs and codes return `{error}` instead of raising, so the try counter is committed and the lockout works;
+  - the `verify-code` Edge Function is replaced by SQL `verify_login_code`, because the code check needs no secrets;
+  - contract `auth.verifyCode(code, purpose)` → `auth.verifyLogin(code)`; PIN and worker codes are checked by the call that uses them.
+- Tests:
+  - `npx vitest run` → 26 passed; `npx tsc -b` clean;
+  - SQL ran on PGlite 0.3.15 (real Postgres in WASM) with a stub of Supabase's auth schema and default grants: schema → functions → policies → security.sql all pass, and injected failures are caught. Still to do: run it on the real test project.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 

@@ -71,7 +71,7 @@ function CodeStep({ sentTo }: { sentTo: string }) {
     if (code.length < 9) return setErr('Enter all 9 characters')
     setBusy(true)
     try {
-      await api.auth.verifyCode(code, 'login')
+      await api.auth.verifyLogin(code)
       setSession(await api.auth.current())
     } catch (e) { setErr(errorText(e)) } finally { setBusy(false) }
   }

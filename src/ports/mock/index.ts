@@ -125,10 +125,11 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
         if (me().role !== 'owner') fail('Only the owner gets email codes')
         return { sentTo: 'o****@gmail.com' }
       },
-      async verifyCode(code, purpose) {
+      async verifyLogin(code) {
         if (me().role !== 'owner') fail('Only the owner gets email codes')
         checkCode(code)
-        if (purpose === 'login') { setSession({ ...session!, verified: true }); audit('Logged in with email code · this device', 'login') }
+        setSession({ ...session!, verified: true })
+        audit('Logged in with email code · this device', 'login')
       },
     },
 
