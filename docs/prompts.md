@@ -25,22 +25,28 @@ then give me the final 📌 COMMIT CHECKPOINT for everything uncommitted. Don't 
 ## Main (folder D:\client-project-2, branch main)
 ### MAIN-0: Foundation
 ```
-You are MAIN for ShelfLekha. Read CLAUDE.md, docs/claude-progressive.md and docs/PLAN.md fully.
+You are MAIN for ShelfLekha. Read CLAUDE.md, docs/claude-progressive.md and docs/PLAN.md fully
+("⭐ Approved by the client" + "Click-through → real build: security rules" first).
+The UI spec is the approved click-through at D:\client-project-2\clickthrough (read-only, not in git).
 Do Stage 0 exactly as listed in claude-progressive.md "Stage 0 goals":
-1) .gitignore + give me git init / first commit / remote commands (I run them).
+1) .gitignore + give me git init / first commit / remote commands (I run them). Update docs/context A–D to the click-through.
 2) Add Vitest + @supabase/supabase-js; folder skeleton.
-3) supabase/: schema (all tables incl. categories+types, optional price codes, item_costs), private schema,
-   RLS default deny, checked functions (record_sale, restock, reorder_done, edit_udhar, pay_udhar, reveal_cost,
-   set_cost_pin, analytics), audit log triggers.
-4) Edge Functions send-code / verify-code (Gmail SMTP port 465, CORS = APP_ORIGINS only).
-5) src/contracts + src/ports with mock mode (deterministic sample data, ~90 days of sales) and supabase mode.
-6) Shared UI kit in "Counter Calm" incl. CategoryFilter, CustomerPicker, Money (masked + ⓘ), Sheet via portal.
-7) App shell: login, owner email-code screen, role guard, owner + worker tab bars with placeholder routes.
+3) supabase/: schema (categories only, items with optional price codes, repair codes, sale line kinds
+   stock/repair/spot/preorder, pre-orders advance → bought → delivered with soft delete, udhar, expenses by anyone),
+   private schema for every cost/PIN/code/audit table, RLS default deny, checked functions (record_bill, void_bill,
+   restock, reorder_done, edit_price, pay_udhar, preorder_bought, preorder_deliver, add_expense, reveal_cost,
+   set_cost_pin, owner analytics incl. by kind and repairs by code), audit log triggers, SQL security tests.
+4) Edge Functions send-code / verify-code / manage-worker (Gmail SMTP port 465, CORS = APP_ORIGINS only).
+5) src/contracts + src/ports with mock mode (deterministic sample data, ~90 days of bills) and supabase mode.
+6) Shared UI ported from clickthrough/src/ui.tsx + components/ (no demo controls): Sheet via portal, CategoryFilter,
+   CustomerPicker, CostReveal (ⓘ + server PIN), PriceEditSheet, ExpenseSheet, SaleLineRow, StockBrowser, ReorderList.
+7) App shell: login, owner email-code screen, role guard, owner tabs (Analytics · Stock · Repair · Customers · More)
+   and worker tabs (Stock · Bill · Orders · Customers · My Day) with placeholder pages per session.
 8) public/_headers (CSP, HSTS, nosniff, referrer, permissions) + .env.example (names only).
-Reuse the prototype logic listed in PLAN.md "Reuse", and remove the old demo data/pages once replaced.
-Never ask me for secrets in chat; tell me where to paste them. 📌 checkpoint after each step.
+Remove prototype v1 (src/pages, src/data/seed.ts) once replaced. Never ask me for secrets in chat; tell me where
+to paste them, when they're needed. 📌 checkpoint after each step.
 Finish with: deploy steps, live verification, branch + worktree commands for A–D, and rewrite
-docs/claude-progressive.md for Stage 1. Then stop and wait.
+docs/claude-progressive.md for Stage 1 (CHECKPOINT 1 is run by the Integrator). Then stop and wait.
 ```
 ## Integrator (merge session: folder D:\client-project-2, branch main)
 ### INTEGRATOR-START (start it when sessions A–D report Stage 1 done)
@@ -68,20 +74,20 @@ worktree up to date with main. Don't start the next stage.
 Go-live check: production Supabase project (no test data), RLS + Security Advisor clean, secrets only in
 Supabase/GitHub, headers grade A, owner email code works from the owner's phone, worker login works,
 backup ran and restored once, both phones have the app installed. Give me the final checklist and what to hand
-over to the owner (his login steps, lost-phone steps, how to add a worker).
+over to the owner (his login steps, lost-phone steps, how to add a worker, how to add repair codes and import stock).
 ```
 
 ## Session A: Counter (`docs/context/context-A.md`)
 ### A1: Worker screens on sample data
 ```
 You are SESSION A (Counter) on branch feat/counter, folder D:\client-project-2-A (a git worktree, so work only here).
-Read CLAUDE.md, docs/claude-progressive.md and docs/context/context-A.md first.
-Do Stage 1: Stock (model search + CategoryFilter + stock filters + reorder/pre-order buttons), Sell (item search or
-code entry, qty, price sold at, CustomerPicker, Cash/UPI/Udhar, toast with Undo), My Day. Mock mode only.
-No cost/profit anywhere. Done when: see "Done when" in context-A. Owned paths only: src/features/worker/**.
-Tests: npx vitest run src/features/worker && npx tsc -b. Never run git write commands: after each finished task
-give a 📌 COMMIT CHECKPOINT (Folder D:\client-project-2-A, Branch feat/counter) and wait for "committed".
-End with the END OF SESSION routine.
+Read CLAUDE.md, docs/claude-progressive.md, docs/context/context-A.md and docs/PLAN.md ("⭐ Approved by the client"
++ "Click-through → real build: security rules") first. The UI spec is the click-through at D:\client-project-2\clickthrough
+(read-only, not in git): copy its screens, flows and wording, not its data handling.
+Do Stage 1 from your context file: Stock, Bill (stock + repair + on-spot lines), My Day (+ add expense). Mock mode only.
+Done when: see "Done when" in context-A. Owned paths only. Tests: npx vitest run src/features/worker && npx tsc -b.
+Never run git write commands: after each finished task give a 📌 COMMIT CHECKPOINT (Folder D:\client-project-2-A, Branch feat/counter)
+and wait for "committed". End with the END OF SESSION routine.
 ```
 ### A2: Real database
 ```
@@ -99,18 +105,18 @@ Same rules.
 ### B1: Owner screens on sample data
 ```
 You are SESSION B (Owner insights) on branch feat/owner, folder D:\client-project-2-B (a git worktree, so work only here).
-Read CLAUDE.md, docs/claude-progressive.md and docs/context/context-B.md first.
-Do Stage 1: Today (+ live feed), Analytics Day/Month/Year with a date picker for any past date and the full sold list,
-worker profiles, ledger + expenses, ⓘ cost reveal with PIN, cost PIN settings, Hide amounts, Activity, Devices.
-Mock mode only. Cost must never be in the page before the PIN. Done when: see context-B.
-Owned paths only: src/features/owner/**. Tests: npx vitest run src/features/owner && npx tsc -b.
-Never run git write commands: 📌 COMMIT CHECKPOINT (Folder D:\client-project-2-B, Branch feat/owner) after each task.
-End with the END OF SESSION routine.
+Read CLAUDE.md, docs/claude-progressive.md, docs/context/context-B.md and docs/PLAN.md ("⭐ Approved by the client"
++ "Click-through → real build: security rules") first. The UI spec is the click-through at D:\client-project-2\clickthrough
+(read-only, not in git): copy its screens, flows and wording, not its data handling.
+Do Stage 1 from your context file: Analytics (Day/Month/Year, split by kind, repairs by code), Workers, Ledger & expenses, Cost PIN, Activity, Devices. Mock mode only.
+Done when: see "Done when" in context-B. Owned paths only. Tests: npx vitest run src/features/owner && npx tsc -b.
+Never run git write commands: after each finished task give a 📌 COMMIT CHECKPOINT (Folder D:\client-project-2-B, Branch feat/owner)
+and wait for "committed". End with the END OF SESSION routine.
 ```
 ### B2: Real database
 ```
-SESSION B, Stage 2. Pull in main first. Switch to Supabase; the live feed via Realtime; apply the owner's feedback.
-Done when: see context-B Stage 2 (two-phone test, PIN lockout). Same rules.
+SESSION B, Stage 2. Pull in main first. Switch to Supabase; Analytics refreshes live via Realtime; apply the owner's
+feedback. Done when: see context-B Stage 2 (two-phone test, owner ports denied without a verified session). Same rules.
 ```
 ### B3: Polish
 ```
@@ -121,13 +127,13 @@ SESSION B, Stage 3: formatting, empty states for a brand-new shop, Day view < 1 
 ### C1: Customer and order screens on sample data
 ```
 You are SESSION C (Customers & orders) on branch feat/customers, folder D:\client-project-2-C (a git worktree, so work only here).
-Read CLAUDE.md, docs/claude-progressive.md and docs/context/context-C.md first.
-Do Stage 1: pre-orders (advance → bought → ready → delivered, Tell customer on WhatsApp + Call), reorder list + send,
-udhar (pay, edit after bargain with history, remind, removed at ₹0), worker customer search/add, owner customer list
-with filters + Add to list + Send offer queue + .vcf export + copy numbers, message templates, src/lib/whatsapp.ts.
-Mock mode only. Done when: see context-C. Owned paths only. Tests: npx vitest run src/features/customers
-src/features/orders && npx tsc -b. Never run git write commands: 📌 COMMIT CHECKPOINT (Folder D:\client-project-2-C,
-Branch feat/customers) after each task. End with the END OF SESSION routine.
+Read CLAUDE.md, docs/claude-progressive.md, docs/context/context-C.md and docs/PLAN.md ("⭐ Approved by the client"
++ "Click-through → real build: security rules") first. The UI spec is the click-through at D:\client-project-2\clickthrough
+(read-only, not in git): copy its screens, flows and wording, not its data handling.
+Do Stage 1 from your context file: Orders (pre-orders Advance → Bought → Delivered, bargain, delete + Undo; reorder via shared ReorderList), worker Customers + Udhar, owner Customers + offers, Message templates, src/lib/whatsapp.ts. Mock mode only.
+Done when: see "Done when" in context-C. Owned paths only. Tests: npx vitest run src/features/customers src/features/orders && npx tsc -b.
+Never run git write commands: after each finished task give a 📌 COMMIT CHECKPOINT (Folder D:\client-project-2-C, Branch feat/customers)
+and wait for "committed". End with the END OF SESSION routine.
 ```
 ### C2: Real database
 ```
@@ -143,13 +149,13 @@ SESSION C, Stage 3: template preview, number validation, speed with 2,000 custom
 ### D1: Item and admin screens on sample data
 ```
 You are SESSION D (Stock-in & operations) on branch feat/stockin, folder D:\client-project-2-D (a git worktree, so work only here).
-Read CLAUDE.md, docs/claude-progressive.md and docs/context/context-D.md first.
-Do Stage 1: items list (CategoryFilter, masked cost + ⓘ), add/edit item (category → type, fits, low-stock limit,
-price setup Simple or With codes), restock, owner reorder Done/Delete, Excel/CSV import with preview, categories
-settings, workers settings (create needs email code, reset, disable), shop settings. Mock mode only.
-Done when: see context-D. Owned paths only. Tests: npx vitest run src/features/items src/features/admin && npx tsc -b.
-Never run git write commands: 📌 COMMIT CHECKPOINT (Folder D:\client-project-2-D, Branch feat/stockin) after each task.
-End with the END OF SESSION routine.
+Read CLAUDE.md, docs/claude-progressive.md, docs/context/context-D.md and docs/PLAN.md ("⭐ Approved by the client"
++ "Click-through → real build: security rules") first. The UI spec is the click-through at D:\client-project-2\clickthrough
+(read-only, not in git): copy its screens, flows and wording, not its data handling.
+Do Stage 1 from your context file: owner Stock (add item, import, restock, reorder Done/Delete), Repair codes, Categories, Shop settings. Mock mode only.
+Done when: see "Done when" in context-D. Owned paths only. Tests: npx vitest run src/features/items src/features/admin && npx tsc -b.
+Never run git write commands: after each finished task give a 📌 COMMIT CHECKPOINT (Folder D:\client-project-2-D, Branch feat/stockin)
+and wait for "committed". End with the END OF SESSION routine.
 ```
 ### D2: Real database
 ```

@@ -8,14 +8,15 @@
 
 ## 1. Mission
 A phone-first app for one mobile repair and accessories shop: **two logins (Owner and Worker) on their own phones, sharing live data.**
-- The worker searches stock by phone model and sells by item or price code + the price actually sold at.
-- Stock drops automatically; the owner sees sales, profit and analytics live.
+- The worker searches stock by phone model and bills a customer on one Bill screen: stock items (by item or price code), repair codes and on-spot items, each at the price actually charged.
+- Stock drops automatically for stock lines; the owner sees sales, profit and analytics (split by Stock / Repair / On-spot / Pre-order) live.
 - Costs and profit stay private to the owner.
-- Also covered: udhar, pre-orders, reorder list, customers with purchase history, WhatsApp messages via `wa.me`.
+- Also covered: udhar, pre-orders (advance → bought → delivered), reorder list, expenses, customers with purchase history, WhatsApp messages via `wa.me`.
+- **UI spec:** the client-approved click-through at `D:\client-project-2\clickthrough` (read-only, not in git). Copy its screens and wording, never its data handling (see PLAN.md "Click-through → real build: security rules").
 
 ## 2. Non-negotiables (never break, never "temporarily" skip)
 1. **Owner data is private by the database, not by the UI.** The worker must never be able to read cost price, min price, profit, price-code costs, customer exports or analytics, even from the browser console. Row Level Security on every table, default deny. Costs, PIN and audit log live in the `private` schema, reached only through checked functions.
-2. **All writes go through checked database functions** (`record_sale`, `restock`, `edit_udhar`, …). The server sets the user id and time and validates numbers (qty > 0, price ≥ 0, stock ≥ 0). No raw table writes from the app.
+2. **All writes go through checked database functions** (`record_bill`, `restock`, `edit_price`, `pay_udhar`, …). The server sets the user id and time and validates numbers (qty > 0, price ≥ 0, stock ≥ 0). No raw table writes from the app.
 3. **No secrets in the app or git.** Only `VITE_SUPABASE_URL` and the anon key reach the browser. The service key, Gmail App Password and backup keys live only in Supabase secrets or GitHub Actions secrets. `.env` is gitignored; `.env.example` has names only. Never print a secret.
 4. **Real data only.** No demo or seed shop data in production. Test against the **test** Supabase project, never the production one.
 5. **CORS is never `*`.** Server functions answer only the app's own domain(s).
@@ -26,7 +27,7 @@ A phone-first app for one mobile repair and accessories shop: **two logins (Owne
 ## 3. Architecture (one screen)
 React 18 + Vite + TypeScript + Tailwind, installable web app (PWA)
 → `src/ports/*` (one data layer; `VITE_DATA_MODE=mock|supabase`)
-→ Supabase (Postgres + RLS + Auth + Realtime) + Edge Functions (`send-code`, `verify-code` via Gmail SMTP)
+→ Supabase (Postgres + RLS + Auth + Realtime) + Edge Functions (`send-code`, `verify-code` via Gmail SMTP; `manage-worker` for worker accounts)
 → hosted on Cloudflare Pages (free). Owner screens update live via Realtime. WhatsApp = `wa.me` links (user taps Send).
 
 Roles:

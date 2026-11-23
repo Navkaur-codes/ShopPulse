@@ -1,78 +1,74 @@
 # context-D.md: Session D, Stock-in & operations
 
 **Branch:** `feat/stockin` · **Folder:** `D:\client-project-2-D`
-**Read first:** `CLAUDE.md`, `docs/claude-progressive.md`, this file, `docs/PLAN.md` (Price codes are optional; Categories, types and filters; Real data only; Security §2–§6)
+**Read first:** `CLAUDE.md`, `docs/claude-progressive.md`, this file, `docs/PLAN.md` ("⭐ Approved by the client" + "Click-through → real build: security rules", Price codes are optional, Real data only, Security §3–§6).
+**UI spec (read-only, not in git):** `D:\client-project-2\clickthrough\src\screens\owner\{OwnerStock,AddItemSheet,ImportSheet,Repair}.tsx`, `Categories` and `Shop` in `screens\owner\more\Settings.tsx`. Copy the layout and wording, not the data handling.
 
 ## Mission
-Everything that brings stock and staff into the app and keeps it safe:
-- items with optional price codes; categories and types;
-- low-stock limits; restock and reorder → Done;
-- Excel import of the shop's real stock;
-- worker accounts;
-- encrypted backups + keep-alive;
-- the installable app (icons, manifest).
-Owner-only screens.
+Getting stock, repair codes and settings into the app, and keeping it safe and installable:
+- items with optional price codes and categories (**no types**);
+- low-stock limits, restock, reorder → Done;
+- Excel import; repair codes;
+- backups, keep-alive and PWA icons.
 
 ## Owned paths (only edit these)
 `src/features/items/**`, `src/features/admin/**`, `.github/**`, `scripts/**`, `public/icons/**`
 
 ## Never touch
-Other `src/features/*`, `src/ports/**`, `src/contracts/**`, `src/components/**`, `src/app/**`, `supabase/**`, configs (`vite.config.ts` for the PWA plugin → request it from Main).
+Other `src/features/*`, `src/ports/**`, `src/contracts/**`, `src/components/**`, `src/app/**`, `src/lib/**`, `supabase/**`, configs (`vite.config.ts` for the PWA plugin → ask Main).
 Need a change? Contract change request in `docs/progress.md`.
 
+## Produces (pages the shell already routes to)
+- `OwnerStockPage` → `/o/stock`: Add item, Import Excel, Items | Reorder.
+- `RepairPage` → `/o/repair`
+- `CategoriesPage` → `/o/more/categories`
+- `ShopPage` → `/o/more/shop`
+- `.github/workflows/backup.yml` and `keepalive.yml`; `scripts/restore.md`; PWA icons.
+
 ## Consumes (from Main)
-- Ports: `items.*` (owner create/update), `priceCodes.*`, `costs.set` (owner, private), `categories.*`, `stock.restock`, `reorders.list`, `reorders.done(id, qty, cost)`, `reorders.delete`, `import.items(rows)`, `workers.create`, `workers.resetPassword`, `workers.disable`, `settings.*`.
-- Shared UI: `CategoryFilter`, `Sheet`, `ListRow`, `Money` (masked + ⓘ), `Segmented`, `Toast`, `EmptyState`.
-
-## Produces
-- Owner routes: `/o/items`, `/o/items/:id`, `/o/items/new`, `/o/import`, `/o/reorders`, `/o/settings/categories`, `/o/settings/workers`, `/o/settings/shop`.
-- `.github/workflows/backup.yml` (nightly, encrypted with `age`) and `keepalive.yml` (daily ping).
-- `scripts/restore.md`: the restore steps.
-- PWA icons.
-
----
+- **Ports (owner):**
+  - `stock.createItem/updateItem/setLowAt/restock/importItems`;
+  - `repairs.save/remove`; `categories.add/setHidden`;
+  - `reorders.done/remove` (the list itself is the shared `ReorderList` with `onDone`);
+  - `settings.get/save`;
+  - read: `catalog.items/categories/repairs`.
+- **Lib:** `codeTaken`, `parseImport` (preview validation; the server validates again).
+- **Shared UI:** the ui kit, `StockBrowser`, `CostReveal` (ⓘ + PIN; never load costs yourself), `ReorderList`, `AddReorderSheet`, `CategoryFilter`, `SubPage`.
 
 ## Stage 1: Screens on sample data (mock mode)
-**Tasks:**
-1. **Items list:** `CategoryFilter` (category → type), search, In stock / Low / Out, location; masked cost with ⓘ.
-2. **Add/Edit item:**
-   - category → type ("+ New type"), fits which phones (models / port / all), location, qty, **low-stock limit** (default from Settings, plus "apply to whole category");
-   - **Price setup:** *Simple* (one cost + min price) **or** *With codes* (add codes: `OA` + quality label + cost + min price + optional qty);
-   - the category and type are remembered for the next item.
-3. **Restock:** qty + purchase cost → stock up, purchase logged.
-4. **Reorder (owner):** list from Session C's reorders; **Done** (qty bought + cost → stock up) or **Delete**.
-5. **Excel/CSV import:**
-   - downloadable template: name, category, type, fits, qty, location, cost, min price, optional code columns;
-   - preview with row-level errors; nothing saved until "Import N items".
-6. **Categories settings:** add, rename, reorder, hide categories and types; move items between types. Starter list prefilled.
-7. **Workers settings:** create a worker (name + password), reset password, disable instantly. Adding a worker requires an email code.
-8. **Shop settings:** shop name, supplier WhatsApp number, default low-stock limit.
+1. **Owner Stock:**
+   - `StockBrowser` with `CostReveal` + Restock under every row;
+   - the item sheet shows fits, suggested price, codes, `CostReveal`, the low-alert limit (Save / Apply to category), Restock and Add to reorder.
+2. **Add item:**
+   - category chips (remembered for the next item), name, fits (model chips), location, suggested price, qty, low alert;
+   - price setup **Simple** (cost + min) or **With codes** (code, quality label, suggested price, cost, min, optional qty);
+   - codes must be unique across stock **and** repair codes.
+3. **Restock** (quality, qty, optional new cost) and **Reorder → Done** (qty + optional cost → stock up; a free-text reorder → "Add as a new item") / Delete.
+4. **Import Excel/CSV:**
+   - template columns: name, category, fits, location, qty, price, cost, min, code (a blank code = simple item);
+   - preview with row errors; "Import N good rows" goes through `stock.importItems`.
+5. **Repair:** search, list (`CostReveal` per code, "Done N times this month"), add, edit, delete with Undo.
+6. **Categories** (add, hide / show; a hidden one keeps its old sales) and **Shop settings** (name, supplier WhatsApp, default low-stock).
 
 **Done when:**
 - All screens work at 375px in mock mode, light and dark.
-- A simple item and a coded item can both be created; switching an item between them works.
-- Tapping Cables lists every cable type.
-- Importing a 20-row sample CSV shows a correct preview and flags a bad row.
+- A simple and a coded item can both be created; a clashing code is refused.
+- A 20-row CSV previews and flags a bad row.
 - `npx vitest run src/features/items src/features/admin` is green.
 
 ## Stage 2: Real database
-- Switch to Supabase; apply the owner's feedback.
+- Switch to Supabase.
 - **Done when:**
-  - a worker account can't open `/o/items` (guard + server denial);
-  - reorder Done with qty 10 → stock 10 on both phones;
-  - creating a type shows it in the worker's filters;
-  - a disabled worker is denied on their next request.
+  - a worker can't open `/o/stock` (guard + server denial);
+  - Reorder Done with qty 10 → stock 10 on both phones;
+  - a new category shows in the worker's chips.
 
 ## Stage 3: Go-live tasks
-- `backup.yml`: `pg_dump` → `age` encrypt with `BACKUP_AGE_RECIPIENT` → upload as a private artifact or commit to the private backup repo; keep 30 days.
+- `backup.yml`: `pg_dump` → `age` encrypt with `BACKUP_AGE_RECIPIENT` → private storage, kept 30 days.
 - `keepalive.yml`: daily ping.
 - `scripts/restore.md` + one tested restore into the test project.
-- PWA icons and manifest (ask Main to add `vite-plugin-pwa`, caching **app files only**).
-- Import the owner's real Excel into **production**.
-
-**Done when:**
-- The manual backup run produces an encrypted file, and decrypt + restore into the test project matches.
-- The app installs from the phone browser and opens full screen.
+- PWA icons (Main adds `vite-plugin-pwa`, caching app files only).
+- Import the owner's real Excel into **production** when the user says so.
 
 ## Tests
 ```
@@ -81,9 +77,13 @@ npx tsc -b
 ```
 
 ## Traps to watch
-T1 (costs masked until ⓘ), T2 (import goes through a checked function, never raw inserts), T3 (backup secrets only in GitHub secrets), T5 (PWA caches no data), T6, T7 (real stock only into production at Stage 3)
+- **T1:** cost masked until ⓘ.
+- **T2:** import only through the checked function.
+- **T3:** backup secrets only in GitHub secrets.
+- **T5**, **T6**.
+- **T7:** real stock goes only into production, at Stage 3.
 
 ## Handoff checklist (end of each stage)
 - [ ] Tests and type-check green; 📌 checkpoints committed and pushed.
-- [ ] Entry appended to `docs/progress.md` in this branch.
+- [ ] Entry appended to `docs/progress.md`.
 - [ ] Notes for others → "Notes between sessions".

@@ -31,8 +31,30 @@ The click-through in `clickthrough/` is **finalised by the client** and is the *
   - `repair` lines store the code + charge;
   - the cost goes to `private.sale_line_costs` for every kind.
 - `sales.advance` (part already paid for a pre-order).
-- `preorders`: status `advance | bought | delivered`, `cost` (set at Mark bought), `deleted_at` (soft delete); price edits in `price_edits`.
+- `preorders`: status `advance | bought | delivered`, `deleted_at` (soft delete); the cost entered at Mark bought goes to `private.preorder_costs`; price edits in `price_edits`.
 - `expenses.added_by` (worker or owner).
+- `price_codes.price`: a suggested selling price per quality (visible to all), so the Bill screen never derives a default price from the private minimum price.
+
+### Click-through → real build: security rules (binding)
+The click-through keeps everything in one browser object, so it takes shortcuts that are **not allowed** in the real app. Same screens and wording, but:
+
+| Click-through shortcut | Real build |
+|---|---|
+| Every item carries `cost`/`min`, every repair code carries `cost`, all loaded on every screen | Costs live only in `private.*`. Public rows (`items`, `price_codes`, `repair_codes`) have no cost columns. The owner sees a cost only through `reveal_cost` after the PIN. |
+| Bill sends `cost`/`min` per line; coded items get a default price of `min × 1.15` | The phone sends only kind, item/code, qty and price sold at (plus name + CP for on-spot). `record_bill` looks up cost and min on the server and writes them to `private.sale_line_costs`. The default price is `price_codes.price` or `items.price`. |
+| Cost PIN compared in the browser (`settings.pin`) | `reveal_cost(target, pin)` checks a bcrypt hash on the server: 5 wrong tries lock it for 5 min, and every attempt is audited. The PIN never reaches the browser. Changing it needs the old PIN; "Forgot" needs the login password **and** an email code. |
+| Login by typing any name; owner code `K7P-4QX-9MZ` hard-coded | Supabase Auth with a password. Owner: `send-code`/`verify-code` (hashed 9-character code, 10 min, single use, 5 tries, 5 codes/hour), and the device is recorded in `private.verified_devices`. Every owner-only function checks for a verified session. |
+| Undo restores the previous browser state | Undo calls a checked function (`void_bill` by the same worker within 10 minutes, `restore_preorder`, …), which is logged. The phone never rewrites stock or totals. |
+| Stock qty, udhar, pre-order status, prices edited directly in state | Only through checked functions: `record_bill`, `restock`, `reorder_done`, `pay_udhar`, `edit_price` (new < current and ≥ already paid, reason required), `preorder_bought`, `preorder_deliver` (advance ≤ final ≤ total), `delete_preorder` (soft). The server sets user and time and rejects qty ≤ 0, price < 0, stock < 0. |
+| Activity log written by the screen | Written by database triggers and functions into `private.audit_log` (insert-only). The owner reads it through `audit_list`. |
+| Worker Customers tab loads every customer | The worker gets only `search_customers(q)` (name and phone, at most 30 rows, plus udhar balance). The full list, purchase history, lists, offers and `.vcf`/copy exports are owner-only, behind a verified session. |
+| Worker profile, analytics, ledger and profit computed in the browser from all sales | Owner-only functions return them (verified session). The worker can read only their own bills (`my_day`), with no cost, min or profit. |
+| Add worker / reset password / disable / log out a device by editing a list | Edge Function `manage-worker` (owner, verified session, plus an email code for "add worker"), using the service key server-side only. Disabling bans the user and ends their sessions at once. |
+| Codes unique only by checking the in-memory list | A unique constraint across `price_codes` and `repair_codes`, enforced in the database. |
+| CSV export writes raw cell text; Excel import trusts the sample | CSV cells starting with `= + - @` are neutralised (`src/lib/csv.ts`). Import is validated in the browser for the preview **and** again in `import_items` on the server. |
+| `wa.me` / `tel:` built from any string | Phone numbers are checked as 10 digits starting 6–9 before a link is built. Text is URL-encoded. |
+| Session in `sessionStorage`, data in `localStorage` | Only the Supabase session is stored. No shop data, costs or tokens in storage or the service worker (T5). Dark mode may use `localStorage`. |
+| Demo-only UI: role switch button, "sample data" pill, demo code box, "Reset sample data", demo PIN hint | Removed. |
 
 ## Testing and health (how we prove it works)
 | Layer | Tool (free) | What it proves | When it runs |
@@ -62,10 +84,10 @@ The owner reviewed prototype v1 (`D:\client-project-2`: React + Vite + Tailwind,
 ## Tech (all free)
 | Part | Choice |
 |---|---|
-| App | Existing React + Vite + TypeScript + Tailwind (reuse the code) |
+| App | React 18 + Vite + TypeScript + Tailwind, UI ported from the approved click-through |
 | Online data + login | **Supabase free tier**: Postgres, Auth (password login), Realtime (owner sees worker sales live) |
 | Privacy & security | **Row Level Security** + a private schema for costs, an owner 2-step login with a code emailed to his Gmail, checked write functions, an audit log, strict security headers and encrypted backups (see Security). |
-| Email codes | Supabase Edge Functions `send-code` / `verify-code` sending through **Gmail SMTP** from a **dedicated sending Gmail** (2-Step on, App Password stored only in Supabase secrets, port 465 SSL). Fallback: Resend (only the mail-sending file changes). CORS limited to the app's domain. |
+| Email codes | Supabase Edge Functions `send-code` / `verify-code` (plus `manage-worker` for worker accounts) sending through **Gmail SMTP** from a **dedicated sending Gmail** (2-Step on, App Password stored only in Supabase secrets, port 465 SSL). Fallback: Resend (only the mail-sending file changes). CORS limited to the app's domain. |
 | On the phone | **Installable web app (PWA)** via `vite-plugin-pwa`: "Add to Home screen" gives an app icon and full screen, no Play Store |
 | Hosting | **Cloudflare Pages** (free: unlimited bandwidth, 500 builds/month, no pausing; commercial use per Cloudflare terms; check once before go-live). Chosen over Netlify (credit cap pauses the site) and Vercel (free Hobby plan is non-commercial only). |
 | WhatsApp | **`wa.me` links (free)**: the app opens WhatsApp with the customer's chat and the message already typed; the user taps Send. Meta Cloud API is an **optional later upgrade**. |
@@ -102,60 +124,76 @@ Adds automatic and bulk sending (no taps), delivery status, QR "send HI to join"
 **What you (the developer) must do yourself:** create the Supabase project, the Cloudflare account and the GitHub repo for backups, then put the keys into `.env`. I'll give exact steps; I can't create accounts.
 
 ## Data model (Supabase tables)
-- `profiles`: user id, name, role `admin|worker`, active
-- `categories`: name, `parent_id` (null = main category, set = a **type** under it), sort order, active. E.g. **Cables** → Type-C to Type-C, USB to Type-C, Lightning, Micro-USB, AUX, OTG; **Covers** → Silicone, Flip, Armor, Glitter; **Glass** → 9D, Privacy, Camera lens. A pre-filled starter list the owner can edit. *Visible to all; only the owner adds, renames or hides them.*
-- `items`: name, `category_id` (main) + `type_id` (optional), fits (models / port / all), location, qty, low_at, suggested price, **`uses_codes` (yes/no)**. *Visible to all.*
-- `item_costs`: item → cost price, min sell price, for **items without codes**. **Admin only.**
-- `price_codes` (**optional per item**): code (`OA`), item_id, quality label ("Folder – Quality A"), qty per quality (optional). *Visible to all.*
-- `price_code_costs`: code → cost price, min sell price. **Admin only.**
-- `sales`: date, worker_id, customer_id?, payment `cash|upi|udhar`, note
-- `sale_lines`: sale_id, item_id, code, qty, sold_price. A DB trigger **reduces stock** and copies the cost into `sale_line_costs` (**admin only**), so profit is fixed at the time of sale.
-- `customers`: name, phone, status flags (pre-order / udhar), `offers_ok` (+ date), `opted_out_at`, `exported_at` (last contacts export)
-- `customer_lists` (name) + `customer_list_members` (list, customer, added_at, added_by)
-- `messages`: customer, type (offer / order ready / udhar reminder / reorder), text, `opened_at` (when WhatsApp was opened to send), sent_by
-- `message_templates`: name, body with placeholders `{name} {item} {balance} {shop}`, editable by the owner
-- `preorders`: customer, item, model, total, advance, status (advance → bought → ready → delivered / cancelled), ready message sent at
-- `udhar`: customer, amount, sale_id, worker; `udhar_payments` for part-payments; `udhar_adjustments` (old amount, new amount, reason e.g. "bargain", by whom, when); balance = amount − payments − discounts; **hidden from the list once the balance reaches 0** (kept in history)
-- `items.low_at`: the **low-stock limit, set by the owner** per item; `settings.default_low_at` (e.g. 3) is pre-filled for new items
-- `reorders`: item (or free text), qty needed, status pending → sent → done/deleted, added_by; on Done: qty bought (+ cost, admin only) → stock goes up
-- `expenses`: admin only
-- `private.audit_log`: who, what, when, device, old/new values. **Insert-only; no update or delete for anyone through the app.**
-- `private.cost_pin`: PIN hash, failed attempts, locked-until
-- `private.login_codes`: user, code hash, purpose (login / change PIN / change password / add worker), expires_at, attempts, used_at
-- `private.verified_devices`: user, session id, device name, verified_at, last_seen. Owner-only functions check that the current session is listed here.
-- **Views** (admin only): daily/monthly sales, profit, net profit, per-worker summary, items sold out today
+**Public schema:** RLS on every table, default deny. "All" means any signed-in, active user. All writes go through checked functions.
+- `profiles`: user id, name, username, role `owner | worker`, active. *Read: own row; owner reads all.*
+- `categories`: name, sort, hidden. A starter list (Glass, Covers, Cables, Chargers, Audio, Memory, Power banks, Repair parts) the owner edits. *Read: all.*
+- `phone_models`: name. A pre-filled list for the "fits" picker. *Read: all.*
+- `items`: name, category_id, fits (text[]), location, qty, low_at, price (suggested), uses_codes. *Read: all. **No cost columns.***
+- `price_codes`: code, item_id, quality label, price (suggested), qty (optional). *Read: all.*
+- `repair_codes`: code, name. *Read: all.* A code is unique across `price_codes` **and** `repair_codes` (one shared `codes` registry).
+- `customers`: name, phone (unique, 10 digits), offers_ok, created_by. *Workers reach them only through `search_customers`; the owner (verified) reads all.*
+- `sales`: ts, worker_id, customer_id?, pay `cash | upi | udhar`, advance, voided_at. `sale_lines`: sale_id, kind `stock | repair | spot | preorder`, item_id?, code?, name, qty, price. *Owner (verified) reads all; a worker reads only their own, through `my_day`.*
+- `preorders`: customer, item, model, total, advance, status `advance | bought | delivered`, due, created_by, sale_id (set on delivery), deleted_at. *Read: all.*
+- `price_edits`: target `udhar | preorder`, target_id, old, new, reason, by, ts.
+- `udhar`: customer, amount, original, sale_id?, note, created_by. `udhar_payments`: udhar_id, amount, method `cash | upi`, by, ts. Balance = amount − payments. An entry leaves the list at 0 and stays in history.
+- `reorders`: item_id or text, qty, added_by, status `pending | done | deleted`.
+- `expenses`: label, amount, added_by (worker or owner), ts. *A worker reads only their own.*
+- `customer_lists` + `customer_list_members`, `messages` (customer, kind, opened_at, sent_by). *Owner only.*
+- `message_templates`: key, name, body with `{name} {item} {balance} {shop} {items}`. *Read: all; write: owner.*
+- `settings` (one row): shop_name, supplier_phone, default_low_at, pin_seconds. *Read: all; write: owner.*
+
+**Private schema** (not exposed to the web API; reached only through checked `security definer` functions):
+- `private.item_costs` (item → cost, min), `private.price_code_costs` (code → cost, min), `private.repair_code_costs` (code → cost);
+- `private.sale_line_costs` (line → cost, min, copied at billing time so profit is fixed), `private.preorder_costs` (pre-order → cost);
+- `private.purchases` (restock / reorder done: item, code, qty, cost);
+- `private.cost_pin` (bcrypt hash, failed tries, locked until), `private.login_codes` (user, code hash, purpose, expires, tries, used), `private.verified_devices` (user, session id, device, verified at, last seen);
+- `private.audit_log`: insert-only; nobody can update or delete.
+
+**Checked functions:**
+- Anyone: `record_bill`, `void_bill` (own, within 10 min), `search_customers`, `add_customer`, `add_preorder`, `preorder_bought`, `preorder_deliver`, `edit_price`, `delete_preorder` / `restore_preorder`, `pay_udhar`, `add_reorder`, `add_expense`, `my_day`.
+- Owner (verified session): `reveal_cost`, `set_cost_pin` / `change_cost_pin` / `reset_cost_pin`, `save_item`, `save_repair_code`, `restock`, `reorder_done`, `import_items`, `set_low_at`, `analytics_lines`, `ledger`, `worker_profile`, `customer_history`, `audit_list`, settings / templates / categories writes.
 
 ## Screens
+The approved click-through (`D:\client-project-2\clickthrough`, kept out of git) is the spec for every screen's layout, flow and wording.
 
 ### Login
-Name/username + password (Supabase Auth, usernames mapped to internal emails). Admin creates worker accounts and resets their passwords.
+Name + password (Supabase Auth; usernames mapped to internal emails). The owner then enters the email code on a new device. There is no sign-up; the owner creates workers.
 
-### Worker (bottom tabs: Stock · Sell · Orders · Customers · My Day)
-1. **Stock**: search by phone model or item, see qty and location; no cost shown. Out of stock → **Add to reorder** or **Pre-order**.
-2. **Sell**: pick an item (search, or category → type filters) **or type the code (`OA`)** for coded items → qty → **price sold at** → customer (optional; required for udhar) → Cash / UPI / Udhar → Save. Stock drops and the sale reaches the owner instantly.
-3. **Orders**:
-   - *Pre-orders:* take an advance; mark Bought → Ready → **"Tell customer"** (WhatsApp with an editable message, or **Call**) → Delivered (collect the balance).
-   - *Reorder list:* see and add items; **Send list on WhatsApp**. (Marking Done / adding to stock is owner-only.)
-4. **Customers**: list and add; **Udhar list** with balance, take a part-payment, send a reminder; the entry disappears when fully paid.
-   - **Edit udhar** (bargain): tap the udhar → **Edit amount** → enter the new amount (e.g. ₹5,000 → ₹4,900) + reason (Bargain / Mistake / Other) → Save. The history shows "₹5,000 → ₹4,900 · Bargain · Aman · 12 Nov". The ₹100 difference counts as a **discount**, so the owner's profit drops by ₹100 automatically. If the customer then pays ₹4,900, it's cleared and drops off the list.
-5. **My Day**: today's sales: item, code, qty, price sold at, totals. **No cost or profit.**
+### Worker (bottom tabs: Stock · Bill · Orders · Customers · My Day)
+1. **Stock:**
+   - search by phone model or item; category chips; All / In stock / Low / Out;
+   - qty and location shown; no cost;
+   - an out-of-stock item → **Add to reorder** or **Pre-order**.
+2. **Bill:**
+   - one code box: a stock quality code (`OA`) or a repair code (`F1`, which asks for the charge);
+   - **Stock / Repair / On-spot** buttons; one bill can mix all three;
+   - qty and price sold at per line; customer (required for udhar); Cash / UPI / Udhar;
+   - Save → stock drops for stock lines only → toast with Undo.
+3. **Orders:**
+   - **Pre-orders:** Advance → Mark bought (asks for cost) → Delivered (final price, never below the advance);
+   - Tell customer (WhatsApp), Call and Bargain;
+   - × deletes with Undo.
+   - **Reorder:** add items, Send on WhatsApp. Done is owner-only.
+4. **Customers:** All (search, add) | Udhar (take payment, remind, edit amount with a reason, history).
+5. **My Day:** my bills, totals, cash / UPI / udhar, my expenses + Add expense, Log out. **No cost or profit.**
 
-### Admin (everything the worker has, plus)
-1. **Today**: sales, net profit, cash/UPI/udhar split, what left stock today, low-stock items, live feed of worker sales.
-2. **Analytics** with three tabs: **Day · Month · Year** (+ custom range):
-   - Each tab shows **Sales, Profit, Expenses, Net profit**, number of bills, and a cash / UPI / udhar split, each compared with the previous day/month/year (▲/▼).
-   - Day: a **date picker (any past date, ‹ › for previous/next day)** → that day's totals, hour-by-hour sales, and the **full list of everything sold**: time, item, code, qty, price sold at, profit, worker, customer, payment (cash/UPI/udhar). Also that day's expenses, udhar given/collected, pre-orders delivered, and items that went out of stock. Tapping a bar in the Month view opens that day. Month: a bar per day. Year: a bar per month + yearly totals.
-   - Top items, top categories, per-worker totals for the selected period; CSV export.
-   - Simple charts (2–3 per tab), reusing `src/components/charts.tsx`.
-3. **Workers**: list → **worker profile**: sales by day, each item + code + sold price + cost + profit, totals; sales below the minimum price highlighted. Add a worker, reset a password, deactivate.
-4. **Items & price codes** (the only place stock and costs come in): **low-stock limit** field on every item ("Show Low when qty ≤ [3]") + a default in Settings + "apply to whole category" shortcut; items at or under the limit show a **Low** pill everywhere, appear on Today → Low stock, and can be sent to the reorder list in one tap. add/edit items; per item, add codes with **cost and minimum price**; restock with qty + purchase cost; **Reorder list → Done** (enter qty bought + cost → added to stock) or Delete; Excel/CSV stock import. Cost fields are shown masked (••••) with ⓘ to reveal.
-5. **Customers**: everyone with status chips (bought / pre-order / udhar / offers OK) and what they bought each day. Filter (today, this week, item bought, status) → select all →
-   - **Send offer** → pick a template → send queue (one customer at a time: Open WhatsApp → Send → Next), customers without "offers OK" skipped;
-   - **Add to list** (in-app lists like "Offers", "Cover buyers");
-   - **Export contacts (.vcf) / Copy numbers** → for the WhatsApp broadcast list.
-   A message history shows who was messaged and when.
-6. **Ledger**: every sale, expense, purchase, udhar and advance; add expenses.
-7. **Settings**: shop name, supplier WhatsApp number, message templates (order ready, udhar reminder, offer, reorder list).
+### Owner (bottom tabs: Analytics · Stock · Repair · Customers · More)
+1. **Analytics** (the first tab; no Today tab):
+   - Day / Month / Year with any past date; category filter;
+   - Sales, Profit, Expenses, Net with ▲▼; bills; cash / UPI / udhar;
+   - the **Stock / Repair / On-spot / Pre-order** split; a bar chart (tap to drill down);
+   - Day: everything sold (below-minimum rows in red), expenses, udhar given and collected;
+   - **Repairs by code**, top items, by category, CSV export.
+2. **Stock:**
+   - Add item (Simple or With codes); Import Excel;
+   - per item: ⓘ cost, Restock, low-stock limit (Save / Apply to category);
+   - Reorder → Done (qty + cost → stock) or Delete.
+3. **Repair:** repair codes (code, name, cost behind ⓘ), "Done N times this month", add / edit / delete.
+4. **Customers:**
+   - filters (Today / This week / Bought item / Udhar / Offers OK);
+   - select → Send offer queue / Add to list / Export .vcf / Copy numbers;
+   - customer sheet with "Bought, by day".
+5. **More:** Workers (profiles, add, reset password, disable) · Ledger & expenses · Categories · Message templates · Cost PIN · Activity log · Devices · Shop settings · Log out.
 
 ## Security: protecting the owner's data
 No system is "unhackable". The goal is layers: getting the owner's data would need several protections to fail at once, any damage stays limited, and everything can be recovered.
@@ -163,7 +201,7 @@ No system is "unhackable". The goal is layers: getting the owner's data would ne
 ### 1. Database (the main wall)
 - **Row Level Security on every table, default deny.** A table with no policy returns nothing. Supabase's Security Advisor must show zero warnings before each checkpoint.
 - **Private data in a private schema:** costs, profit views, PIN hashes and the audit log live in a `private` schema that is **not exposed to the web API at all**. They're reachable only through a few checked database functions (`reveal_cost`, owner analytics) that confirm the caller is the owner first.
-- **All writes go through checked functions** (`record_sale`, `restock`, `edit_udhar`…), not raw table updates:
+- **All writes go through checked functions** (`record_bill`, `restock`, `edit_price`, `pay_udhar`…), not raw table updates:
   - the server sets the worker id and time from the login, never from the phone;
   - it validates every number (qty > 0, price ≥ 0, stock can't go negative);
   - it rejects unknown fields.
@@ -193,7 +231,7 @@ No system is "unhackable". The goal is layers: getting the owner's data would ne
 - Login redirect URLs restricted to the app's own address only.
 
 ### 3. Secrets and keys
-- The app contains only the Supabase **public (anon) key**, which is safe only because of the rules above. The **service (master) key never goes into the app or git**. It lives only in GitHub Actions secrets (for backups).
+- The app contains only the Supabase **public (anon) key**, which is safe only because of the rules above. The **service (master) key never goes into the app or git**. It lives only server-side: in Supabase Edge Functions (provided by Supabase, used by `manage-worker`) and in GitHub Actions secrets (for backups).
 - `.env` is in `.gitignore`; GitHub secret scanning is turned on; a key gets rotated immediately if it ever leaks.
 - **2FA on every account that controls the app**: GitHub, Supabase, Cloudflare, the email-sending account, and **the owner's Gmail (required, since his login codes go there)**. The owner is added as co-owner, and passwords are never shared in chat.
 
@@ -210,7 +248,7 @@ No system is "unhackable". The goal is layers: getting the owner's data would ne
 - Few dependencies, versions pinned, `npm audit` + Dependabot alerts on GitHub.
 
 ### 5. Activity log (the owner sees everything)
-- An **append-only audit log**, which nobody can edit or delete, not even from the app: logins (device + time), failed logins, cost reveals, PIN changes, sale edits/deletes, udhar edits, stock changes, worker enable/disable.
+- An **append-only audit log**, which nobody can edit or delete, not even from the app: logins (device + time), failed logins, cost reveals, PIN changes, bill undos, udhar and pre-order price edits, pre-order deletes, stock and cost changes, worker enable/disable.
 - Owner screen **More → Activity**, with filters. Unusual events are highlighted: a new device, many failed PINs, deletions.
 
 ### 6. Backups and recovery
@@ -230,58 +268,53 @@ No system is "unhackable". The goal is layers: getting the owner's data would ne
 - Profit is worked out the same way either way: price sold at − cost (from the item or from the code). All costs stay owner-only behind ⓘ + PIN.
 - The Excel import has optional `code` columns: a blank code means a simple item.
 
-## Categories, types and filters
-- **Two levels:** main category → type. Selecting a main category shows **every type under it**: tapping **Cables** lists all cables (Type-C, Lightning, Micro-USB, AUX, OTG…). Type chips then narrow it ("Cables › Type-C only").
-- **Stock entry:** Add item → pick category → pick type (or "+ New type" for the owner) → fits which phones → qty, location, price setup. The category and type are remembered for the next item, so entering 20 cables in a row is quick.
-- **Filters everywhere stock appears** (Stock, Sell item picker, Items & codes, Reorder list):
-  - category chips across the top (All · Glass · Covers · Cables · Chargers · Audio …);
-  - type chips under them after a category is chosen;
-  - plus phone model search, "In stock / Low / Out", and location.
-- **Analytics** can also filter by category and type (e.g. sales and profit of all cables this month, or only Type-C).
-- **Managing the list (owner only):** Settings → Categories: add, rename, reorder, hide a category or type, and move items between types. A hidden type keeps its old sales in reports.
+## Categories and filters
+- **One level only: categories, no types.** The owner adds, hides or shows categories (More → Categories). A hidden category keeps its old sales in reports.
+- **Stock entry:** Add item → category (remembered for the next item) → name → fits which phones → location, suggested price, qty, low alert → price setup.
+- **Filters wherever stock appears** (Stock, the Bill item picker, owner Stock): category chips, phone model or item search, and In stock / Low / Out.
+- **Analytics** filters by category. Repair and on-spot lines have no category, and expenses aren't split by category.
 
 ## Who can do what
-| Action | Owner (admin) | Worker |
+| Action | Owner | Worker |
 |---|---|---|
-| See cost price / min price / purchase price | **Private**: only via ⓘ + PIN | **Never**, anywhere |
-| See profit / analytics | Yes (Analytics pages, "Hide amounts" toggle) | No |
-| **Set cost price, price codes (OA = ₹500)** | **Yes, only here** | No |
-| Choose an item's price setup (simple or with codes) | **Yes, only here** | No |
-| Add, rename or hide categories and types | **Yes, only here** | No (uses them to filter) |
-| Filter stock by category, type, model | Yes | Yes |
-| **Add new items / new stock / restock / adjust qty** | **Yes, only here** | No (stock only goes down through sales) |
-| **Set the low-stock limit** (per item + default) | **Yes, only here** | No (sees the "Low" pill) |
-| **Edit udhar amount** (bargain, e.g. ₹5,000 → ₹4,900) | Yes | Yes, with a reason; logged and shown to the owner |
-| Reorder list: add items, send on WhatsApp | Yes | Yes |
-| Reorder list: **Done → add qty to inventory**, delete | **Yes, only here** (enters qty + cost) | No |
-| Record sales (code + sold price), pre-orders, udhar, payments | Yes | Yes |
-| Add customers | Yes | Yes |
-| See stock qty, location, suggested price | Yes | Yes |
-| Worker accounts, PIN, message templates, broadcast send | Yes | No |
-All of this is enforced in the database (RLS + database functions), not just hidden in the UI.
+| See cost price / min price / purchase price / repair cost | **Private**: only via ⓘ + PIN | **Never**, anywhere |
+| See profit, analytics, ledger, worker profiles | Yes ("Hide amounts" toggle) | No |
+| Set costs, price codes, repair codes | **Yes, only here** | No |
+| Add / edit items, restock, import, set low-stock limits | **Yes, only here** | No (stock only goes down through bills) |
+| Add or hide categories | **Yes, only here** | No (uses them to filter) |
+| Bill stock, repair and on-spot lines | Yes | Yes (types the CP only for on-spot lines) |
+| Pre-orders: create, mark bought (with cost), deliver, bargain, delete with Undo | Yes | Yes |
+| Udhar: take payment, edit amount with a reason (logged) | Yes | Yes |
+| Reorder list: add, send on WhatsApp | Yes | Yes |
+| Reorder list: Done → stock up, Delete | **Yes, only here** | No |
+| Add expenses | Yes | Yes (saved with who added it) |
+| Add and search customers | Yes | Yes (search only, no history) |
+| Full customer list, history, lists, offers, exports | Yes | No |
+| Worker accounts, cost PIN, templates, shop settings, activity, devices | Yes | No |
+All of this is enforced in the database (RLS + checked functions), not just hidden in the UI.
 
 ## "i" button: check cost privately in front of a customer
-- On the Stock, Sell and item screens, **cost price and minimum price are never shown by default, even for the admin**. Each item has a small **ⓘ** button instead.
+- On the owner's Stock and Repair screens, **cost price and minimum price are never shown by default**. Each item and repair code has a small **ⓘ** button instead.
 - Tap ⓘ → asks for the **cost PIN/password**, which is separate from the login password so it's fast at the counter.
-- **Owner sets and changes it himself:** Settings → "Cost price lock".
-  - On first setup the owner chooses the type: **4–6 digit PIN** or a **password**.
+- **Owner sets and changes it himself:** More → Cost PIN.
+  - A **4–6 digit PIN**, set on first use.
   - **Change:** enter the current PIN → the new PIN twice → saved.
-  - **Forgot:** confirm with the owner's login password → set a new PIN.
+  - **Forgot:** the owner's login password + an email code → set a new PIN.
   - Option for how long the cost stays visible after unlocking (5 / 10 / 30 seconds).
   - Only the owner account can see or change this setting; the PIN is stored hashed.
-- After the correct PIN, a small panel shows **cost + minimum price** (and the codes with their costs) for **10 seconds**, then hides itself. It also hides at once on tap, on switching screens, or when the app goes to the background.
+- After the correct PIN, a small panel shows **cost + minimum price** (and the codes with their costs) for the chosen 5 / 10 / 30 seconds, then hides itself. It also hides at once on tap, on switching screens, or when the app goes to the background.
 - **Secure by design:** the cost isn't loaded onto the screen beforehand. The ⓘ panel asks the server (`reveal_cost` database function) only after the PIN is verified, and the PIN is stored hashed. 5 wrong tries → locked for 5 minutes.
 - **Workers don't get the ⓘ button**, and the server refuses cost requests from worker accounts.
 - The Analytics pages (profit totals) are admin-only. A **"Hide amounts" eye toggle** in the admin header blurs all ₹ figures in one tap, for when a customer is standing near.
 
 ## Customer on every sale
-- The Sell screen has a **Customer** step (optional for cash/UPI, **required for udhar and pre-orders**):
-  - **Search existing**: type a name or the last digits of the number → tap to select (shows past purchases and any udhar balance).
+- The Bill screen has a **Customer** step (optional for cash/UPI, **required for udhar**; pre-orders always need a customer):
+  - **Search**: type a name or the last digits of the number → tap to select (shows any udhar balance).
   - **+ New customer**: name + mobile number (10-digit check, duplicate-number warning) + "OK to send offers on WhatsApp" tick → saved and selected in one step.
   - **Walk-in**: skip with no customer.
 - Every sale is linked to the customer, so the **owner's Customers screen** builds itself: number, total spent, last visit, **items bought each day**, status (udhar / pre-order / opted in).
 - From there the owner filters (e.g. today's buyers, bought covers, this week) → select → **Add to list / Send offer** (the broadcast flow above).
-- The worker can add and select customers; the **full customer list with purchase history and numbers for broadcasting is in the owner account**. The worker sees only the name and number search inside Sell, Orders and Udhar.
+- The worker can add and select customers; the **full customer list with purchase history and numbers for broadcasting is in the owner account**. The worker sees only the name and number search inside Bill, Orders and Customers.
 
 ## UI design: phone-first, minimal, but polished
 Designed for a 360–414px phone held in one hand at a busy counter, then scaled up for tablet and desktop. No logos, brand badges, gradients or decorative art: the polish comes from spacing, type, alignment and clear hierarchy.
@@ -300,136 +333,87 @@ Designed for a 360–414px phone held in one hand at a busy counter, then scaled
 - **List rows:** title, sub-line (location / code / time), right-aligned amount or qty pill. Swipe-free; actions are buttons.
 - **Stat tiles:** label, big number, small ▲/▼ change. Max 2 per row on phone.
 - **Segmented control** for Day/Month/Year, Cash/UPI/Udhar.
-- **Status pills:** "In stock 12", "Low 2", "Out", "Udhar ₹400", "Ready".
+- **Status pills:** "In stock 12", "Low 2", "Out", "Udhar ₹400", "Bought".
 - **Empty states:** one line of text + the one action to take (e.g. "No stock yet. Import from Excel").
-- **Toasts:** "Sale saved · Stock 7 left" at the bottom, with Undo for 5 seconds.
+- **Toasts:** "Bill saved · ₹650 · 7 left" at the bottom, with Undo for 5 seconds.
 - **Masked money:** cost shows `₹ ••••` with ⓘ; the "Hide amounts" eye blurs all ₹ on admin screens.
 
-### Worker screens (tabs: Stock · Sell · Orders · Customers · My Day)
-```
-STOCK                          SELL (bottom sheet / page)
-┌──────────────────────────┐   ┌──────────────────────────┐
-│ Stock              [🔍]  │   │ New sale                 │
-│ [ Search model or item ] │   │ Code [ OA  ] → Folder A  │
-│ Recent: Note 13 · A15 …  │   │ Qty  [ − 1 + ]           │
-│──────────────────────────│   │ Sold at ₹ [ 650      ]   │
-│ Redmi Note 13            │   │ + Add another item       │
-│ Glass 9D     Rack G4  12 │   │ Customer [🔍 name/98…][+]│
-│ Cover Silicone C6  Low 2 │   │ [Cash] [UPI] [Udhar]     │
-│ Battery          Out  ⟳  │   │                          │
-│   [Pre-order] [Reorder]  │   │ Total ₹650               │
-└──────────────────────────┘   │ [      Save sale       ] │
-                               └──────────────────────────┘
-ORDERS: segmented [Pre-orders | Reorder]; each pre-order card: item, customer, balance, due;
-  buttons [Bought] → [Tell customer (WhatsApp)] [Call] → [Delivered].
-CUSTOMERS: search, list with pills (Udhar ₹400 / Pre-order); tab [Udhar] with balance + [Take payment].
-MY DAY: bills count, total sold, list of today's sales (item · code · price). No profit.
-```
-
-### Owner screens (tabs: Today · Analytics · Stock · Customers · More)
-```
-TODAY                          ANALYTICS
-┌──────────────────────────┐   ┌──────────────────────────┐
-│ Today      [👁 hide] [⚙] │   │ [ Day | Month | Year ]    │
-│ Sales ₹12,450  ▲8%       │   │ Sales ₹3.2L   Profit ₹98k│
-│ Profit ₹3,980  Net ₹3,700│   │ Expenses ₹21k  Net ₹77k  │
-│ Cash 40% · UPI 52% · U 8%│   │ ▂▃▅▂▆▇▅▃ (bar per day)   │
-│──────────────────────────│   │ Top items · Top category │
-│ Live sales               │   │ By worker: Aman ₹1.1L …  │
-│ 4:12 Aman  Folder OA ₹650│   │ [Export CSV]             │
-│ 4:05 Aman  Cable C   ₹199│   └──────────────────────────┘
-│ Went out of stock today  │
-│ Low stock (5) · Udhar due│
-└──────────────────────────┘
-STOCK (owner): same as the worker's + [Add item] [Import Excel] [Restock], ⓘ per item, Reorder → Done.
-CUSTOMERS (owner): filters (Today / Week / Bought item / Udhar / Opted-in) → select → [Add to list] [Send offer].
-MORE: Workers (profiles), Ledger & expenses, Message templates, Price codes, PIN & passwords, Backup/export.
-```
+### Screens
+Every screen's layout follows the approved click-through. There are no separate wireframes.
 
 ### Desktop and tablet
 The same screens: the tab bar becomes a left sidebar, lists become tables, and sheets become centred dialogs. No separate design is needed.
 
-### Before full build
-Build these screens first with **click-through UI only** (no database) so you can show the owner on a phone and adjust before wiring Supabase.
-
-## Worker sales → owner analytics (direct, live)
-- There is **one shared database**. When a worker saves a sale, it's written once to `sales`/`sale_lines`, with no separate sync, upload or approval step.
-- At that moment a database trigger **reduces stock** and records the **cost from the price code** (admin-only), so the profit is calculated right away.
-- The owner's **Today, Reports, Ledger, Workers profile and stock alerts** all read from those same tables (through admin-only views), so the worker's sale is **counted immediately** in daily/monthly sales, profit, net profit, top items and "what left stock today".
-- **Live updates:** the owner's app subscribes to Supabase Realtime, so the numbers on the owner's phone update within seconds of the worker's sale, without refreshing.
-- The same holds for udhar, pre-order advances and deliveries, reorder "Done" (stock in) and part-payments made by the worker: all show in the owner's analytics instantly.
-- Every entry stores **which worker** made it, so the owner can see shop totals and per-worker totals.
+## Worker bills → owner analytics (direct, live)
+- There is **one shared database**. A worker's bill is written once by `record_bill` (sales + sale_lines), with no separate sync or approval step.
+- In the same transaction the server **reduces stock** for stock lines and copies each line's **cost and min** into `private.sale_line_costs`. The cost comes from the price code, the item or the repair code; for on-spot lines it's the CP the worker typed; for pre-order lines it's the cost entered at Mark bought. Profit is fixed at billing time.
+- The owner's **Analytics, Ledger and worker profiles** read those same rows through owner-only functions, so a bill counts immediately.
+- **Live updates:** the owner's app subscribes to Supabase Realtime and refreshes within seconds of a worker's bill, udhar payment, pre-order delivery or expense.
+- Every entry stores **who made it**.
 
 ## Real data only (no demo data)
-- The app starts **empty**: no sample stock, sales, customers or orders. `src/data/seed.ts` and the "Reset demo data" button are removed.
-- **First-time setup** (admin, one time): create the admin account → shop name → add the worker account(s) → add stock.
-- **Getting existing stock in fast:** **Import from Excel/CSV** (template file: name, category, type, fits models, qty, location, cost, min price, and optional code columns; a blank code = simple item), plus the normal Add item form. A ready list of common phone models is pre-filled for the "fits which phone" picker, and the admin can edit it.
-- Testing uses a **separate Supabase test project** (or a throwaway local one), so test entries never mix with the shop's real data.
+- The app starts **empty**: no sample stock, bills, customers or orders. Mock data exists only in `src/ports/mock/` for `VITE_DATA_MODE=mock`.
+- **First-time setup:** the owner account is created once (see the deploy steps) → shop name → workers → repair codes → stock.
+- **Getting stock in fast:** **Import from Excel/CSV** (template: name, category, fits, location, qty, price, cost, min, code; a blank code = simple item) plus Add item. A ready list of common phone models is pre-filled for the "fits" picker.
+- Testing uses the separate Supabase **test** project, so test entries never mix with real data.
 
-## Reuse from the current code
-- Formatting and dates: `src/lib/format.ts`, `src/lib/period.ts`
-- Phone-model matching and stock status: `fitsModel`, `stockStatus`, `summarize` in `src/lib/db.ts` (moved to `src/lib/logic.ts`)
-- Search logic from `src/pages/StockFinder.tsx`; the pre-order flow from `src/pages/PreOrders.tsx`; charts helpers from `src/components/charts.tsx`
-- `src/components/ui.tsx` primitives (Modal via portal, Field, Segmented), restyled minimal
+## Reuse from the click-through
+- `clickthrough/src/ui.tsx` → `src/components/ui.tsx` (same look; demo controls removed).
+- `clickthrough/src/components/*` → shared sheets in `src/components/`, rewired from the in-browser store to `src/ports`.
+- `clickthrough/src/format.ts` → `src/lib/format.ts`; the pure helpers in `store.tsx` (`stockState`, `searchItems`, `findCode`, `totals`, `udharBalance`) → `src/lib/logic.ts` with tests.
+- `clickthrough/src/sample.ts` → the deterministic mock data in `src/ports/mock/` (mock mode only).
+- Prototype v1 (`src/pages`, `src/data/seed.ts`, `src/lib/db.ts`) is deleted; nothing from it ships.
 
 ## Build order
-0. **UI first**: new design system + all worker and owner screens as a phone-sized click-through (local placeholder state only, no database). Review on a real phone with the owner, then adjust.
-1. **Supabase setup**: SQL schema, RLS policies (admin vs worker), stock and cost triggers, views; the phone-model list only (no shop data). Files: `supabase/schema.sql`, `supabase/phone_models.sql`. A first-time setup screen creates the admin; the admin adds workers. Stock import from Excel/CSV.
-2. **App plumbing**: `@supabase/supabase-js` client (`src/lib/supabase.ts`), auth + role context, route guard (worker can't open admin pages), realtime refresh.
-3. **Minimal design system**: rewrite `index.css`, `ui.tsx`, `Layout.tsx`; separate worker and admin tab bars.
-4. **Worker screens**: Stock, Sell (code entry), Orders (pre-orders + reorder), Customers + Udhar, My Day.
-5. **Admin screens**: Today, Reports, Workers + profile, Items & codes, Customers + broadcast export, Ledger, Settings.
-6. **WhatsApp (wa.me)**: `src/lib/whatsapp.ts` (build links with the 91 prefix + URL-encoded text, fill templates, log to `messages`), the send-queue screen, `.vcf` export and copy numbers, Call buttons. (Meta API = optional later phase; it only replaces this file plus Edge Functions.)
-7. **Safety and security**:
-   - GitHub Actions: **encrypted** nightly backup + daily keep-alive; CSV export in admin Settings.
-   - Security headers file; More → Activity (audit log); More → Devices.
-   - Owner email code: Edge Functions `send-code` + `verify-code`, the code-entry screen, and the Gmail address setup (verified with a first code).
-   - Security checklist run.
-   - The database rules, private schema and checked write functions are built in step 1 and owned by Main.
-8. **PWA + deploy**: `vite-plugin-pwa`, icons, deploy to Cloudflare Pages, install on two phones.
+0. **Stage 0 (Main):**
+   - git and docs; contracts + ports (mock + Supabase);
+   - shared UI + app shell + role guard;
+   - SQL schema, RLS, checked functions, audit, security tests;
+   - Edge Functions (`send-code`, `verify-code`, `manage-worker`); headers;
+   - deploy "hello + login" to Cloudflare Pages against the test project.
+1. **Stage 1 (A–D in parallel, mock mode):** every screen from the click-through. CHECKPOINT 1 (by the Integrator) = owner demo on his phone.
+2. **Stage 2:** switch to the test Supabase project, apply the owner's feedback, run the security checks. CHECKPOINT 2 = two-phone test.
+3. **Stage 3:** polish, PWA, encrypted backups, production project, real stock import. CHECKPOINT 3 = go live.
+
 ## Open points to confirm with the owner (built with a safe default)
 - **Sold below minimum price:** default is to **allow it but flag it red in the admin's worker profile**. Ask if he'd rather block it.
-- Should a worker be able to **edit or delete** a sale after saving? Default: only within 10 minutes; after that only the admin.
-- Can the worker add **new customers and new items**? Default: customers yes, items admin only.
+- Should a worker be able to **undo** a bill after saving? Default: the same worker within 10 minutes; after that only the owner.
+- Can the worker add **new customers and new items**? Default: customers yes, items owner only.
 - Udhar limit per customer? Default: none.
 
 ## Verification
-- `npm run build` passes; run `npm run dev` and test against the **test** Supabase project.
-- A fresh database opens on the setup screen with everything empty; import a sample CSV of 20 items → they appear in Stock with the right qty and location, and the codes and costs are visible only to the admin.
-- **Privacy check:** logged in as the worker, query `price_code_costs`, `sale_line_costs` and the profit views directly through the Supabase client in the browser console → they must return nothing or be denied.
-- ⓘ button: on Stock as admin → cost not in the page (check the network tab/DOM) → wrong PIN refused → correct PIN shows the cost for 10 s, then it hides; as the worker there's no ⓘ, and calling `reveal_cost` directly is denied.
-- Cost lock: the owner changes the PIN in Settings (old PIN required) → the old PIN no longer works on ⓘ and the new one does; "Forgot" with the login password resets it; the worker has no such setting.
-- Analytics: switch Day / Month / Year → totals match the sum of the ledger entries for that period; the year view shows 12 monthly bars.
-- Two-phone test (or two browsers): the worker sells `OA` at ₹650 → stock −1, and **without refreshing**, the admin's Today screen, the monthly report and that worker's profile all add ₹650 sales / ₹150 profit within seconds; the worker's My Day shows the ₹650 sale but no profit.
-- Reorder: the worker adds an out-of-stock item to reorder → sends on WhatsApp; the worker has no Done button, and a direct database update from the worker is denied → the owner marks Done with qty 10 + cost → stock = 10.
-- As the worker, try to add an item, change qty or edit a cost through the Supabase client → all denied.
-- Pre-order: Ready → WhatsApp message opens with the custom text → Delivered → appears in the ledger.
-- Customer on sale: the worker sells with **+ New customer** (name, number, opt-in) → it appears in the owner's Customers with that item under today; a second sale to the same number finds the existing customer (no duplicate); udhar without a customer can't be saved.
-- Udhar: sale on udhar ₹1,000 → part-pay ₹600 → balance ₹400 → pay ₹400 → removed from the list.
-- Udhar edit: ₹5,000 udhar → the worker edits it to ₹4,900 (Bargain) → balance ₹4,900, history shows the change and who made it, the owner's profit drops by ₹100 → pay ₹4,900 → cleared.
-- Optional codes: add a simple item (Type-C cable, cost ₹45) and a coded item (folder `OA` ₹500, `OB` ₹510). The worker sells the cable by name at ₹150 → profit ₹105; sells `OB` at ₹700 → profit ₹190. Switching the cable to codes later keeps the old sale's profit.
-- Categories: tap Cables → every cable type is listed; tap the Type-C chip → only Type-C; add a new type "USB-C 3A" as owner → it appears in filters on both phones; the worker can't add types; Analytics filtered to Cables matches the sum of cable sales.
-- Low-stock limit: the owner sets the limit to 3 for an item with qty 5 → sell 2 → it shows **Low** on both phones and appears under Today → Low stock; the worker can't change the limit.
-- Customers: filter today → select all → Send offer → the queue shows only "offers OK" customers → Open WhatsApp opens the right chat with the name filled in → Next moves on; the history logs each one.
-- Export contacts: select 5 customers → the .vcf imports into phone contacts with the right names and +91 numbers; Copy numbers puts them on the clipboard.
-- Order ready / udhar reminder / reorder list: each opens WhatsApp to the right number with the correct text (₹ amounts and item names right, special characters encoded).
-- Backup: run the backup workflow manually once → an **encrypted** file appears in the backup repo → decrypt and restore it into the test project → the data matches.
-- Security, as the worker (browser console, Supabase client):
-  - read `private.*` or the profit views → denied;
-  - change own role → denied;
-  - insert a sale with another worker's id → the id is replaced by the logged-in user;
-  - qty −5 → rejected.
-- Security, logged out: every table and function → denied.
-- Owner email code:
-  - the owner logs in on a new device → a 9-character code arrives at his Gmail within a minute → entering it opens the owner screens;
-  - without the code (password only), Analytics, costs and the customer list are all denied by the server;
-  - the code fails after 10 minutes, after one use, and after 5 wrong tries;
-  - the verified device stays logged in after closing and reopening the app;
-  - "Log out all devices" → the next login asks for a new code;
-  - changing the cost PIN asks for a code.
-- No auto-logout: leave the app open for hours on both phones → still logged in.
-- Audit log: a cost reveal, a wrong PIN and an udhar edit each appear in More → Activity; trying to delete a log row → denied.
-- Headers: securityheaders.com grade A or better; the CSP blocks an injected outside script; server-function CORS returns only the app domain (an `Origin` from elsewhere gets no allow header).
+- `npm run build` passes; `npm run test` is green; the app runs against the **test** Supabase project.
+- A fresh database opens empty. Import a 20-row CSV → the items appear in Stock with the right qty and location; costs are visible only through the owner's ⓘ.
+- **Privacy check:** logged in as the worker, query `items`, `price_codes`, `repair_codes`, `sales`, `customers` and every `private.*` table, and call every owner function, through the Supabase client in the browser console → no cost, min or profit anywhere; owner functions denied.
+- **ⓘ button:** on owner Stock → the cost is not in the page (DOM / network) → a wrong PIN is refused and logged → the correct PIN shows the cost for the set seconds, then it hides. A worker has no ⓘ, and calling `reveal_cost` as the worker is denied.
+- **Cost PIN:** change it (old PIN required) → the old one fails and the new one works; Forgot needs the password + an email code.
+- **Bill:** one bill with `OA` ₹650, repair `F1` ₹1,500 and an on-spot cover (CP ₹80, SP ₹200) → stock −1 for `OA` only → Analytics shows the Stock / Repair / On-spot split correctly and `F1` under Repairs by code → the worker's My Day shows the bill without profit.
+- **Two-phone test:** the worker bills `OA` at ₹650 → **without refreshing**, the owner's Analytics and that worker's profile add ₹650 sales / ₹150 profit within seconds.
+- **Undo:** the worker undoes a bill within 10 minutes → stock comes back and Analytics drops it; after 10 minutes the worker's undo is refused.
+- **Reorder:** the worker adds an out-of-stock item and sends the list on WhatsApp; there's no Done button, and a direct update is denied → the owner marks Done with qty 10 + cost → stock = 10.
+- As the worker, try to add an item, change qty, edit a cost or a repair code through the Supabase client → all denied.
+- **Pre-order:** total ₹1,500, advance ₹500 → Mark bought (cost ₹900) → Tell customer opens WhatsApp with the text → Delivered at a final price of ₹1,400 (₹400 refused: below the advance) → a Pre-order sale of ₹1,400 with ₹500 profit; the Ledger shows ₹500 on the advance day and ₹900 on delivery day. Delete with × → Undo brings it back.
+- **Customer on a bill:** the worker bills with + New customer → it appears in the owner's Customers under today; a second bill to the same number finds the same customer; udhar without a customer can't be saved.
+- **Udhar:** ₹1,000 → pay ₹600 → balance ₹400 → pay ₹400 → removed from the list.
+- **Udhar edit:** ₹5,000 → the worker edits it to ₹4,900 (Bargain) → the history shows the change and who made it, it appears in Activity, and an edit below the amount already paid is refused.
+- **Optional codes:** a simple item (cable, cost ₹45) and a coded item (`OA` ₹500, `OB` ₹510). Bill the cable at ₹150 → profit ₹105; `OB` at ₹700 → profit ₹190. Changing a cost later keeps old bills' profit. A repair code `OA` is refused (code already used).
+- **Categories:** tap Cables → only cables; add "Smart watches" as the owner → it shows in the worker's chips; the worker can't add categories; Analytics filtered to Cables matches the sum of cable lines.
+- **Low-stock limit:** the limit is 3 and qty is 5 → bill 2 → it shows **Low** on both phones; the worker can't change the limit.
+- **Expenses:** the worker adds ₹40 tea from My Day → the owner's Ledger shows it with the worker's name, and Analytics' Expenses includes it.
+- **Customers:** filter Today → select all → Send offer → the queue shows only "offers OK" customers → Open WhatsApp opens the right chat with the name filled in.
+- **Export contacts:** 5 customers → the .vcf imports with names and +91 numbers; Copy numbers fills the clipboard. CSV exports neutralise cells starting with `= + - @`.
+- **Backup:** run the backup workflow → an **encrypted** file → decrypt and restore into the test project → the data matches.
+- **Security, as the worker:** read `private.*` → denied; change own role → denied; insert a bill with another worker's id → the id is replaced by the logged-in user; qty −5 or price −1 → rejected.
+- **Security, logged out:** every table and function → denied.
+- **Owner email code:**
+  - a new device gets a 9-character code within a minute;
+  - without it, Analytics, costs and the customer list are denied;
+  - the code fails after 10 minutes, after one use and after 5 wrong tries;
+  - the verified device stays logged in after reopening;
+  - "Log out all devices" → the next login asks for a code again.
+- No auto-logout: hours later, both phones are still logged in.
+- **Audit log:** a cost reveal, a wrong PIN, an udhar edit and a pre-order bargain each appear in More → Activity; deleting a log row → denied.
+- **Headers:** securityheaders.com grade A; the CSP blocks an injected outside script; Edge Function CORS answers only the app's domain.
 - Supabase Security Advisor: no warnings. `npm audit`: no high or critical issues.
-- Lost phone drill: "Log out all devices" + disable the worker → the old session gets denied on its next request.
-- Install from the phone browser ("Add to Home screen") → opens full screen; log in as each role.
+- **Lost phone drill:** Log out all devices + disable the worker → the old session is denied on its next request.
+- Install from the phone browser → opens full screen; log in as each role.

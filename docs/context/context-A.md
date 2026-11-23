@@ -1,73 +1,66 @@
 # context-A.md: Session A, Counter (worker screens)
 
 **Branch:** `feat/counter` · **Folder:** `D:\client-project-2-A`
-**Read first:** `CLAUDE.md`, `docs/claude-progressive.md`, this file, `docs/PLAN.md` (Screens → Worker; Customer on every sale; Categories; Price codes)
+**Read first:** `CLAUDE.md`, `docs/claude-progressive.md`, this file, `docs/PLAN.md` ("⭐ Approved by the client" + "Click-through → real build: security rules").
+**UI spec (read-only, not in git):** `D:\client-project-2\clickthrough\src\screens\worker\{Stock,Bill,BillSheets,MyDay}.tsx`. Copy the layout, flow and wording. Do not copy its data handling: the security rules table says what changes.
 
 ## Mission
-Everything the worker does at the counter, fast on a phone with one hand:
+What the worker does at the counter, fast with one hand:
 - find stock for a phone model;
-- make a sale with an item or code, the price sold at, and the customer;
-- see their own day.
-This replaces the owner digging through the shop and writing in the diary.
+- bill a customer for stock, repair and on-spot lines in one bill;
+- see their own day and add an expense.
 
 ## Owned paths (only edit these)
-`src/features/worker/**` (pages, components, tests)
+`src/features/worker/**`
 
 ## Never touch
-`src/features/{owner,customers,orders,items,admin}/**`, `src/ports/**`, `src/contracts/**`, `src/components/**`, `src/app/**`, `supabase/**`, configs.
+Other `src/features/*`, `src/ports/**`, `src/contracts/**`, `src/components/**`, `src/app/**`, `src/lib/**`, `supabase/**`, configs.
 Need a change? Add a contract change request in `docs/progress.md`.
 
+## Produces (pages the shell already routes to; Main left placeholders)
+- `StockPage` → `/w/stock`
+- `BillPage` → `/w/bill`
+- `MyDayPage` → `/w/day`
+
+(Orders and Customers belong to Session C.)
+
 ## Consumes (from Main)
-- Ports: `items.search`, `items.byModel`, `items.byCode`, `categories.list`, `sales.record`, `sales.myDay`, `customers.search`, `customers.create`, `reorders.add`, `preorders.create`.
-- Shared UI: `CategoryFilter`, `CustomerPicker`, `Sheet`, `ListRow`, `Pill`, `StatTile`, `Segmented`, `Toast`, `EmptyState`.
-
-## Produces
-Worker routes plugged into the shell's worker tab bar: `/w/stock`, `/w/sell`, `/w/day`.
-(Orders and Customers tabs belong to Session C.)
-
----
+- **Ports** (`src/ports`): `catalog.items/categories/repairs`, `bills.record`, `bills.void`, `bills.myDay`, `expenses.add`, `settings.get`.
+- **Lib:** `findCode`, `searchItems`, `stockState`, `billTotal` from `src/lib/logic.ts`; `rupees` etc. from `src/lib/format.ts`.
+- **Shared UI** (`src/components`):
+  - the ui kit: `Card`, `Row`, `Field`, `MoneyInput`, `Stepper`, `Segmented`, `Toast`, `Empty`, `StatTile`, …;
+  - `StockBrowser`, `ItemPickerSheet`, `CustomerPicker`, `AddReorderSheet`, `NewPreorderSheet`, `ExpenseSheet`, `SaleLineRow`.
 
 ## Stage 1: Screens on sample data (mock mode)
-**Tasks:**
 1. **Stock:**
-   - search by phone model (fuzzy: "note 13", "iphone15") or item name;
-   - `CategoryFilter` (Cables shows every type; type chips narrow it);
-   - In stock / Low / Out filter;
-   - rows show name, type, location, qty pill;
-   - out-of-stock rows get "Add to reorder" and "Pre-order" (the pre-order opens C's form through the shared route).
-2. **Sell:**
-   - add lines by search or by typing a code (`OA` → resolves to its item and quality); qty stepper; "price sold at" with a numeric keypad;
-   - `CustomerPicker` (optional for cash/UPI, **required for Udhar**); payment Cash / UPI / Udhar; total;
-   - Save → toast "Sale saved · 7 left" with Undo (5 s);
-   - **No cost, min price or profit anywhere.**
-3. **My Day:** today's bills count and total, and a list of own sales (time, item, code, qty, price). No profit.
+   - `StockBrowser` (model/item search, category chips, All / In stock / Low / Out);
+   - an out-of-stock row gets **Add to reorder** (`AddReorderSheet`) and **Pre-order** (`NewPreorderSheet`).
+2. **Bill:**
+   - one code box: a stock quality code (`OA`) or a repair code (`F1`, which asks for the charge);
+   - **Stock / Repair / On-spot** buttons; on-spot takes name + CP + SP typed by the worker;
+   - qty stepper (capped at stock for stock lines) and price per line;
+   - `CustomerPicker` (required for Udhar); Cash / UPI / Udhar;
+   - the total bar sits above the tab bar;
+   - Save → `bills.record` → toast "Bill saved · ₹… · N left" with Undo (`bills.void`).
+   - The default price comes from the item's or code's **suggested price**.
+   - **No cost, min or profit is ever shown.** The only exception is the CP the worker types for an on-spot line, on that unsaved line.
+3. **My Day:** bills today, total billed, cash / UPI / udhar, my bills (`SaleLineRow` without `owner`), my expenses + Add expense, Log out.
 
 **Done when:**
-- All three screens work at 375px wide in mock mode, light and dark.
-- A mock sale lowers mock stock.
+- All three screens work at 375px in mock mode, light and dark.
+- A mock bill with stock + repair + on-spot lines lowers stock only for the stock line.
 - Udhar can't be saved without a customer.
-- Typing `OA` fills the item.
+- `OA` fills the quality and `F1` asks for the charge.
+- "cover a15" finds the right items.
 - `npx vitest run src/features/worker` is green.
-- Searching "cover a15" finds the right items.
 
 ## Stage 2: Real database
-**Tasks:**
-- Switch to `VITE_DATA_MODE=supabase` on the test project.
-- Handle server errors in plain words ("Out of stock: only 0 left").
-- Sales go only through `sales.record` (checked function).
-- Apply the owner's feedback from CHECKPOINT 1.
-
-**Done when:**
-- In the two-phone test, a worker sale of `OA` at ₹650 shows on the owner's Today within seconds.
-- Worker screens make no request that returns cost fields (check the network tab).
+- `VITE_DATA_MODE=supabase` on the test project.
+- Server errors in plain words ("Only 0 of OA left").
+- **Done when:** the worker bills `OA` at ₹650 → the owner's Analytics shows it within seconds, and the network tab shows no response with cost fields.
 
 ## Stage 3: Polish
-- Speed: Stock search under 200 ms on 1,000 items.
-- Recent models remembered (localStorage, model ids only).
-- Empty states, error states, final copy.
-
-## Mock strategy
-Ports in mock mode return deterministic sample items, codes and customers from `src/ports/mock/` (Main-owned). Never create your own fake data inside `features/worker`.
+Search under 200 ms on 1,000 items; recent models (localStorage, model names only); empty and error states; final copy.
 
 ## Tests
 ```
@@ -76,9 +69,12 @@ npx tsc -b
 ```
 
 ## Traps to watch
-T1 (no costs on worker screens), T2 (sales only via `sales.record`), T5, T6, T8
+- **T1:** no cost on worker screens.
+- **T2:** bills only through `bills.record`.
+- **T5**, **T6**, **T8**.
+- Never create fake data in `features/worker`: mock data comes from `src/ports/mock/`.
 
 ## Handoff checklist (end of each stage)
-- [ ] Tests and type-check green; every finished task given as a 📌 checkpoint and pushed.
-- [ ] Entry appended to `docs/progress.md` (Log + your Session board row note) in this branch.
-- [ ] Anything other sessions need → "Notes between sessions" in `docs/progress.md`.
+- [ ] Tests and type-check green; 📌 checkpoints committed and pushed.
+- [ ] Entry appended to `docs/progress.md`.
+- [ ] Notes for others → "Notes between sessions".

@@ -3,12 +3,12 @@
 > Rewritten by Main **before every stage**; imported by CLAUDE.md. Only *what is true right now*. Keep under 80 lines.
 
 ## Now
-- **Stage:** 0 (Foundation): **prepared, not started.** Only Main works now; sessions A–D start after CHECKPOINT 0.
-- **Repo:** `D:\client-project-2` is **not a git repo yet**. MAIN-0 begins by giving the user the git init / first-commit commands.
-- **UI spec = `clickthrough/` (finalised by the client, 23 Nov 2026).** Rebuild its screens, flows and wording in the real app; reuse its components (`clickthrough/src/ui.tsx`, `components/`) as the starting shared UI. Read PLAN.md "⭐ Approved by the client" first: it overrides older parts of the plan (no Today tab, categories only, Repair codes, On-spot, worker expenses, new pre-order flow).
+- **Stage:** 0 (Foundation): **in progress.** Only Main works now; sessions A–D start after CHECKPOINT 0.
+- **Repo:** git on `main` (baseline `1af9988`). `clickthrough/` is gitignored and stays local.
+- **UI spec = `D:\client-project-2\clickthrough` (finalised by the client, 23 Nov 2026; not in git).** Rebuild its screens, flows and wording in the real app; reuse its components (`clickthrough/src/ui.tsx`, `components/`) as the starting shared UI. Read PLAN.md "⭐ Approved by the client" first: then "Click-through → real build: security rules" (binding).
 - **Old prototype v1** (`src/pages/**`, `src/data/seed.ts`): delete once replaced. Nothing from it ships.
 - **Empty database at go-live.** The shop adds its products itself (Excel import or Add item). No sample data outside mock mode.
-- **Before splitting:** Main updates `docs/context/context-A…D.md` to match the approved list (remove types and the Today tab; add Bill, Repair, On-spot, worker expenses).
+- **Done:** PLAN.md, prompts.md and `docs/context/context-A…D.md` match the approved click-through.
 - **Live:** nothing yet. Target by the end of Stage 0: "hello + login" deployed on Cloudflare Pages against the **test** Supabase project.
 - **Next checkpoint:** CHECKPOINT 0 needs:
   - the schema, RLS and checked functions in `supabase/`;
@@ -25,11 +25,11 @@
    - all tables from PLAN.md "Data model" + "Data model changes" (categories only, optional price codes, repair codes, sale line kinds, pre-order cost/soft delete, expenses by anyone);
    - a `private` schema;
    - RLS default deny;
-   - checked functions: `record_bill` (stock / repair / spot / preorder lines), `restock`, `reorder_done`, `edit_price` (udhar + pre-order bargain), `pay_udhar`, `preorder_bought`, `preorder_deliver`, `add_expense`, `reveal_cost`, `set_cost_pin`, owner analytics (incl. by kind and repairs by code);
-   - audit log triggers.
-4. `supabase/functions/send-code` + `verify-code` (Gmail SMTP, port 465, CORS = `APP_ORIGINS`).
+   - checked functions: `record_bill` (stock / repair / spot / preorder lines), `void_bill`, `restock`, `reorder_done`, `edit_price` (udhar + pre-order bargain), `pay_udhar`, `preorder_bought`, `preorder_deliver`, `delete_preorder`, `add_expense`, `search_customers`, `reveal_cost`, `set_cost_pin`, owner analytics (incl. by kind and repairs by code);
+   - audit log triggers; `supabase/tests/*.sql` security tests.
+4. `supabase/functions/send-code` + `verify-code` (Gmail SMTP, port 465) + `manage-worker`; CORS = `APP_ORIGINS` only.
 5. `src/contracts/*.ts` (types) and `src/ports/*.ts` (every data call; mock mode with deterministic sample data, Supabase mode for real).
-6. Shared UI in "Counter Calm", ported from `clickthrough/src/ui.tsx` + `components/`: tab bar, sheet (portal, no slide animation), list row, stat tile, segmented control, pill, toast with undo, empty state, money (masked + ⓘ), category chips, CustomerPicker, PriceEditSheet, ExpenseSheet.
+6. Shared UI in "Counter Calm", ported from `clickthrough/src/ui.tsx` + `components/`: tab bar, sheet (portal, no slide animation), list row, stat tile, segmented control, pill, toast with undo, empty state, CostReveal (masked + ⓘ + server PIN), category chips, CustomerPicker, PriceEditSheet, ExpenseSheet, SaleLineRow, StockBrowser + ItemPickerSheet, ReorderList + AddReorderSheet, NewPreorderSheet.
 7. App shell: login, owner code screen, role guard, owner and worker tab bars with placeholder pages per session.
 8. `public/_headers` (CSP, HSTS, nosniff, referrer, permissions) and `.env.example`.
 9. Deploy and verify live, then give the user the branch + worktree commands and rewrite this file for Stage 1.
@@ -41,7 +41,7 @@
 
 ## Decisions pending (ask the owner; build with the default)
 - Sold below minimum price → default: allow, flag red in the worker profile.
-- Worker edits a sale after saving → default: within 10 minutes, then owner only.
+- Worker undoes a bill after saving → default: same worker within 10 minutes, then owner only.
 - Udhar limit per customer → default: none.
 
 ## Worktree folders (created after CHECKPOINT 0)

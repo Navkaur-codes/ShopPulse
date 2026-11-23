@@ -42,6 +42,11 @@
 - Done: plan approved (`docs/PLAN.md`); control docs created (CLAUDE.md, claude-progressive, progress, prompts, context A–D); artifacts saved in `docs/artifacts/`.
 - Commits: none yet (repo not initialised).
 
+### 2026-11-23 · Main · Stage 0 (step 1–2)
+- Done: git baseline (click-through kept out of git, read from `D:\client-project-2\clickthrough`); `docs/context/context-A…D.md` rewritten to the approved click-through (no Today tab, no types, Bill with stock/repair/on-spot, Repair tab, new pre-order flow, worker expenses); PLAN.md gained "Click-through → real build: security rules" + `price_codes.price`, and its old sections (data model, screens, types, Today, Sell, Ready step, verification) were rewritten to the click-through; prompts.md (MAIN-0, A1–D1, B2, GO-LIVE), CLAUDE.md mission and README updated. `docs/artifacts/` left as historical.
+- Ownership of approved screens: A = worker Stock, Bill, My Day · B = Analytics, Workers, Ledger, Cost PIN, Activity, Devices · C = Orders, Customers (worker + owner), Templates, whatsapp.ts · D = owner Stock, Repair, Categories, Shop settings, ops. Shared sheets used by 2+ sessions (StockBrowser, ItemPicker, CustomerPicker, CostReveal, PriceEdit, Expense, SaleLineRow, ReorderList, AddReorder, NewPreorder) are Main's in `src/components`.
+- Commits: 1af9988 chore: baseline - ShelfLekha docs and prototype v1
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 

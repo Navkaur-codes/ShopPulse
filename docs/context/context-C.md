@@ -1,71 +1,75 @@
 # context-C.md: Session C, Customers & orders
 
 **Branch:** `feat/customers` · **Folder:** `D:\client-project-2-C`
-**Read first:** `CLAUDE.md`, `docs/claude-progressive.md`, this file, `docs/PLAN.md` (WhatsApp now: wa.me; Customer on every sale; Udhar; Screens → Worker Orders/Customers, Admin Customers)
+**Read first:** `CLAUDE.md`, `docs/claude-progressive.md`, this file, `docs/PLAN.md` ("⭐ Approved by the client" + "Click-through → real build: security rules", WhatsApp now: wa.me).
+**UI spec (read-only, not in git):** `D:\client-project-2\clickthrough\src\screens\worker\{Orders,Customers}.tsx`, `screens\owner\OwnerCustomers.tsx`, `Templates` in `screens\owner\more\Settings.tsx`, `components\{preorders,udhar,messages}.tsx`. Copy the layout and wording, not the data handling.
 
 ## Mission
-Everything about people and orders:
+People and orders:
 - pre-orders from advance to delivery;
-- the reorder list sent to the supplier;
-- udhar with part-payments and bargain edits;
-- the owner's customer list with purchase history, lists and offers;
-- every WhatsApp message (`wa.me`) and call button.
+- udhar with payments and bargain edits;
+- the owner's customer list with history, lists and offers;
+- every `wa.me` message and call button.
 
 ## Owned paths (only edit these)
 `src/features/customers/**`, `src/features/orders/**`, `src/lib/whatsapp.ts`
 
 ## Never touch
-Other `src/features/*`, `src/ports/**`, `src/contracts/**`, `src/components/**`, `src/app/**`, `supabase/**`, configs.
+Other `src/features/*`, `src/ports/**`, `src/contracts/**`, `src/components/**`, `src/app/**`, other `src/lib/**`, `supabase/**`, configs.
 Need a change? Contract change request in `docs/progress.md`.
 
+## Produces (pages the shell already routes to)
+- `OrdersPage` → `/w/orders`: segmented Pre-orders | Reorder; Reorder uses the shared `ReorderList`.
+- `WorkerCustomersPage` → `/w/customers`: All | Udhar.
+- `OwnerCustomersPage` → `/o/customers`
+- `TemplatesPage` → `/o/more/templates`
+- `src/lib/whatsapp.ts`: `waLink(phone, text)` (validates a 10-digit 6–9 number, 91 prefix, URL-encoded), `telLink(phone)`, `fillTemplate(tpl, vars)`, `toVcf(customers)`.
+
 ## Consumes (from Main)
-- Ports: `customers.search`, `customers.create`, `customers.list(filters)` (owner), `customers.history(id)`, `lists.*`, `preorders.*`, `reorders.list`, `reorders.add`, `reorders.markSent`, `udhar.list`, `udhar.pay`, `udhar.edit(id, newAmount, reason)`, `messages.log`, `templates.list`, `templates.save` (owner), `settings.get`.
-- Shared UI: `CustomerPicker`, `Sheet`, `ListRow`, `Pill`, `Segmented`, `Toast`, `EmptyState`.
-
-## Produces
-- Routes: `/w/orders` (pre-orders | reorder), `/w/customers` (+ udhar), `/o/customers`, `/o/customers/:id`, `/o/offers` (send queue), `/o/settings/templates`.
-- `src/lib/whatsapp.ts`: `waLink(phone, text)` (91 prefix, URL-encoded), `fillTemplate(tpl, vars)`, `toVcf(customers)`, `copyNumbers(customers)`.
-
----
+- **Ports:**
+  - `preorders.list/markBought/deliver/editPrice/remove/restore` (`create` is used by the shared `NewPreorderSheet`);
+  - `udhar.list/pay/editAmount`;
+  - `customers.search` (worker) and `customers.list/history` (owner); `lists.list/addTo` (owner);
+  - `templates.list/save`, `messages.log`, `settings.get`.
+- **Shared UI:** the ui kit, `CustomerPicker`, `NewCustomerSheet`, `NewPreorderSheet`, `PriceEditSheet`, `ReorderList`, `SaleLineRow`, `Money`.
 
 ## Stage 1: Screens on sample data (mock mode)
-**Tasks:**
 1. **Pre-orders:**
-   - create (customer required, advance, total, expected date);
-   - cards move Advance → Bought → Ready → Delivered;
-   - **Ready:** "Tell customer" opens WhatsApp with the editable template, plus a Call button;
-   - **Delivered:** collect the balance (the sale is recorded by the port);
-   - cancel with an optional refund.
-2. **Reorder list:** add an item or free text + qty; "Send list on WhatsApp" to the supplier number in Settings; mark as sent. **Done/Delete is owner-only** (the button is shown only to the owner and calls `reorders.done` from Session D's screen; here just link to it).
-3. **Udhar:**
-   - list with balances; take a part-payment; send a reminder;
-   - **Edit amount** (e.g. ₹5,000 → ₹4,900) with a reason (Bargain / Mistake / Other); history shows old → new, who, when;
-   - an entry disappears from the list at ₹0.
-4. **Customers (worker):** search and add only (name, number, "OK to send offers").
-5. **Customers (owner):**
-   - list with status pills and what they bought each day;
-   - filters: today / week / item bought / udhar / offers OK;
-   - select all → Add to list / **Send offer** / Export .vcf / Copy numbers.
-6. **Offer send queue:** one customer per screen with the personalised text → Open WhatsApp → Next ("12 of 40"); skips customers without offers OK; logs each one.
-7. **Message templates** (owner): order ready, udhar reminder, offer, reorder list; `{name} {item} {balance} {shop}`.
+   - stages **Advance → Bought → Delivered** (no Ready step);
+   - Mark bought asks for the **cost price**;
+   - after Bought: Tell customer (WhatsApp with an editable message), Call, Delivered;
+   - Delivered asks for a **final price** (a last bargain, never below the advance), then Cash / UPI / Udhar;
+   - **Bargain** on any open pre-order (Bargain / Mistake / Other);
+   - small **×** deletes it with a 5-second Undo;
+   - Delivered (n) list folded at the bottom.
+2. **Udhar:**
+   - total card; each card has Take payment (Full chip, Cash / UPI), Remind (WhatsApp) and Edit amount (`PriceEditSheet`);
+   - tapping a card shows its history;
+   - an entry leaves the list at ₹0.
+3. **Worker Customers:** All (search + add) | Udhar (n).
+4. **Owner Customers:**
+   - search; filters All / Today / This week / Bought item (by category) / Udhar / Offers OK;
+   - Select all → Send offer (queue, one per screen, skips people without offers OK) / Add to list / Export .vcf / Copy numbers;
+   - customer sheet: Call, WhatsApp, udhar cards, pre-orders, "Bought, by day".
+5. **Message templates:** order ready, udhar reminder, offer, reorder list; placeholders `{name} {item} {balance} {shop} {items}`.
 
 **Done when:**
 - Every screen works at 375px in mock mode, light and dark.
-- `waLink` tests cover the 91 prefix, spaces/dashes in numbers, and ₹ and emoji encoding.
-- `.vcf` output imports into a phone with names and +91 numbers.
-- The udhar flow ₹1,000 → pay ₹600 → pay ₹400 → removed passes.
-- Editing ₹5,000 → ₹4,900 records the history.
+- `waLink` tests cover the 91 prefix, spaces and dashes, an invalid number, and ₹ and emoji encoding.
+- Udhar ₹1,000 → pay ₹600 → pay ₹400 → gone.
+- An edit from ₹5,000 to ₹4,900 shows in its history.
+- Deliver at a final price below the total records a pre-order sale at that price.
 - `npx vitest run src/features/customers src/features/orders` is green.
 
 ## Stage 2: Real database
-- Switch to Supabase; apply the owner's feedback.
+- Switch to Supabase.
 - **Done when:**
-  - a worker can't load `/o/customers` (role guard + server denial);
-  - an udhar edit appears in the owner's Activity;
-  - a delivered pre-order shows in the ledger.
+  - a worker can't load the owner customer list (guard + server denial);
+  - an udhar edit appears in Activity;
+  - a delivered pre-order shows in the Ledger and Analytics as Pre-order.
 
 ## Stage 3: Polish
-Template preview, number validation messages, and a long-list speed check (2,000 customers).
+Template preview, number validation messages, speed with 2,000 customers.
 
 ## Tests
 ```
@@ -74,9 +78,11 @@ npx tsc -b
 ```
 
 ## Traps to watch
-T1 (worker never sees the full customer list or exports), T2, T5, T6, T9 (no automatic bulk sending; that's the optional Meta API later)
+- **T1:** the worker never gets the full list, history or exports.
+- **T2**, **T5**, **T6**.
+- **T9:** no automatic bulk sending.
 
 ## Handoff checklist (end of each stage)
 - [ ] Tests and type-check green; 📌 checkpoints committed and pushed.
-- [ ] Entry appended to `docs/progress.md` in this branch.
+- [ ] Entry appended to `docs/progress.md`.
 - [ ] Notes for others → "Notes between sessions".
