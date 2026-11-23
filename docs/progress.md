@@ -47,6 +47,16 @@
 - Ownership of approved screens: A = worker Stock, Bill, My Day · B = Analytics, Workers, Ledger, Cost PIN, Activity, Devices · C = Orders, Customers (worker + owner), Templates, whatsapp.ts · D = owner Stock, Repair, Categories, Shop settings, ops. Shared sheets used by 2+ sessions (StockBrowser, ItemPicker, CustomerPicker, CostReveal, PriceEdit, Expense, SaleLineRow, ReorderList, AddReorder, NewPreorder) are Main's in `src/components`.
 - Commits: 1af9988 chore: baseline - ShelfLekha docs and prototype v1
 
+### 2026-11-23 · Main · Stage 0 (step 3: deps, contracts, mock ports)
+- Done:
+  - packages pinned exactly; Vite 7, Vitest 5, React Router 7 (v6 had an advisory), `@supabase/supabase-js`, Testing Library + jsdom; `npm audit` → 0 vulnerabilities;
+  - prototype v1 deleted;
+  - `src/contracts` (models + `Ports` interface): no cost fields outside the owner-only types;
+  - `src/lib` (format, logic, csv, whatsapp starter for C);
+  - `src/ports` (`api`, `useData`, mock server with sample data that enforces the server rules).
+- Tests: `npx vitest run` → 23 passed; `npx tsc -b` → clean. `npm run build` needs the app shell (step 5).
+- Notes for others: owner calls need a verified session even in mock mode. Mock login: any password; email code `K7P-4QX-9MZ`; cost PIN `1234`.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 
