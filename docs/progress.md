@@ -99,6 +99,16 @@
 - Tests: the production build was served locally with these headers; the app logs in and runs with no console errors, and an injected inline script and an outside script were both blocked by the CSP.
 - Notes for others (B, D): `style-src 'self'` means no `<style>` tags and no libraries that inject them; React `style={…}` props are fine.
 
+### 2026-11-23 · Main · Stage 0 (step 8a: test project)
+- Done:
+  - the user created the Supabase **test** project (`ammtcatcdsboyqvidsmx`, Mumbai); `.env` filled (values never shown; checked by shape: anon JWT role = anon, same project);
+  - the empty project was checked first (Postgres 17, 0 public tables), then schema → functions → policies applied;
+  - CSP `connect-src` set to the test project's host;
+  - `supabase/setup-owner.sql` added (the one-time owner link, reused at go-live).
+- Tests:
+  - `supabase/tests/security.sql` on the real test project → **ALL SECURITY CHECKS PASSED**; afterwards 0 users, profiles, items, sales and log rows (rolled back);
+  - live REST API with only the anon key: every table → 401 permission denied; functions → permission denied; `private` schema → 406 not exposed.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 

@@ -1,6 +1,6 @@
-# Cloudflare Pages security headers. SUPABASE_HOST = the project's host (e.g. abcd1234.supabase.co), filled in by Main at deploy.
+# Cloudflare Pages security headers. connect-src = the Supabase project (test project until go-live).
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://SUPABASE_HOST wss://SUPABASE_HOST; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://ammtcatcdsboyqvidsmx.supabase.co wss://ammtcatcdsboyqvidsmx.supabase.co; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   Strict-Transport-Security: max-age=63072000; includeSubDomains
   X-Content-Type-Options: nosniff
   X-Frame-Options: DENY
