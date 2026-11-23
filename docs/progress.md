@@ -57,6 +57,23 @@
 - Tests: `npx vitest run` → 23 passed; `npx tsc -b` → clean. `npm run build` needs the app shell (step 5).
 - Notes for others: owner calls need a verified session even in mock mode. Mock login: any password; email code `K7P-4QX-9MZ`; cost PIN `1234`.
 
+### 2026-11-23 · Main · Stage 0 (step 5: shared UI + app shell)
+- Done:
+  - **Shared UI** (`src/components`), ported from the click-through with no demo controls:
+    - `ui.tsx` (the kit, plus `Loading`); `state.tsx` (session, dark mode, Hide amounts, toasts with Undo; `useApp`, `useSession`, `errorText`);
+    - `CostReveal` (PIN checked by `cost.reveal`; the cost is not in the page before it; hides after the set seconds, on tap, on unmount or when the app goes to the background);
+    - `CustomerPicker` + `NewCustomerSheet`, `ExpenseSheet`, `PriceEditSheet` + `lastEdit`, `SaleLineRow` (profit only for owner lines);
+    - `StockBrowser` + `ItemPickerSheet`; `ReorderList` + `AddReorderSheet` + `NewPreorderSheet`.
+  - **App shell** (`src/app`): login; owner email-code step; role guard (worker only `/w/*`, owner only `/o/*`, owner needs a verified device); owner and worker tab bars + desktop sidebar; More menu with sub-pages at `/o/more/<slug>`.
+  - **Placeholder pages** in each session's folder; Session A keeps the Log out button on My Day.
+  - Inter is self-hosted (`@fontsource-variable/inter`), so the CSP needs no Google Fonts; the flat icon replaces the gradient one.
+- Tests: `npx vitest run` → 26 passed; `npx tsc -b` clean; `npm run build` OK. Checked in the browser at 375px: owner login + code, More, a sub-page, dark mode.
+- Notes for others:
+  - pages get data with `useData(() => api.x.y())` from `src/ports` and show `<Loading error={…} />` until it arrives;
+  - show port errors with `errorText(e)`;
+  - `CustomerPicker` works with `Customer` objects, not ids;
+  - `StockBrowser` has no "Recent" chips yet; Session A asks for them in Stage 3.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 

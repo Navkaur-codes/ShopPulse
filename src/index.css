@@ -1,0 +1,39 @@
+@import '@fontsource-variable/inter';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg: #F7F7F5; --card: #FFFFFF; --ink: #16181D; --muted: #6B7280; --line: #E7E7E4;
+  --accent: #0F766E; --accent-ink: #FFFFFF; --accent-soft: #E7F3F1; --field: #FFFFFF;
+  --green: #15803D; --green-soft: #E9F6EE; --amber: #B45309; --amber-soft: #FDF3E3;
+  --red: #B91C1C; --red-soft: #FDECEC;
+  color-scheme: light;
+}
+.dark {
+  --bg: #0E1012; --card: #16191D; --ink: #ECEDEE; --muted: #9BA1A8; --line: #272B31;
+  --accent: #2DD4BF; --accent-ink: #0E1012; --accent-soft: #11302C; --field: #1B1F24;
+  --green: #4ADE80; --green-soft: #12291B; --amber: #FBBF24; --amber-soft: #2D2410;
+  --red: #F87171; --red-soft: #331819;
+  color-scheme: dark;
+}
+html, body, #root { min-height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: 'Inter Variable', system-ui, sans-serif; font-size: 15px; line-height: 1.4;
+  -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent;
+}
+.num { font-variant-numeric: tabular-nums; }
+.hide-amt { filter: blur(7px); user-select: none; }
+/* In the components layer so utilities (e.g. pl-10 for an icon) can override it. */
+@layer components {
+  .inp {
+    width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px;
+    background: var(--field); border: 1px solid var(--line); outline: none;
+  }
+  textarea.inp { padding: 12px 14px; }
+  .inp:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+}
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }

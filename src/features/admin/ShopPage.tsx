@@ -1,0 +1,6 @@
+import { Empty } from '../../components/ui'
+
+// Placeholder from Main. Session D replaces it in Stage 1 (spec: docs/context/context-D.md).
+export default function ShopPage() {
+  return <Empty text="Shop settings · coming in Stage 1" />
+}
