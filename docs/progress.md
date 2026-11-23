@@ -89,6 +89,16 @@
   - `npx vitest run` → 26 passed; `npx tsc -b` clean;
   - SQL ran on PGlite 0.3.15 (real Postgres in WASM) with a stub of Supabase's auth schema and default grants: schema → functions → policies → security.sql all pass, and injected failures are caught. Still to do: run it on the real test project.
 
+### 2026-11-23 · Main · Stage 0 (step 7: Edge Functions, headers, env)
+- Done:
+  - `supabase/functions/_shared/http.ts`: CORS answers only `APP_ORIGINS`, and any other Origin gets 403. Checks the caller's login (`getUser`) and returns plain error messages; never logs tokens, codes or personal data.
+  - `send-code`: the database makes and hashes the code (`issue_login_code`, service role only); this function only emails it through Gmail SMTP 465 (nodemailer 6.10.1) with the device and time, and returns the masked address.
+  - `manage-worker`: create = owner + email code checked in SQL (`prepare_worker`) → Auth user → profile, deleting the user again if the profile fails; reset = `worker_password_reset` (owner check, ends sessions, logs it) → new password.
+  - `public/_headers`: strict CSP (self only plus the Supabase host, `frame-ancestors 'none'`, no inline), HSTS, nosniff, DENY framing, referrer and permissions policies, immutable assets. `SUPABASE_HOST` is filled in once the test project exists.
+  - `.env.example`: names only.
+- Tests: the production build was served locally with these headers; the app logs in and runs with no console errors, and an injected inline script and an outside script were both blocked by the CSP.
+- Notes for others (B, D): `style-src 'self'` means no `<style>` tags and no libraries that inject them; React `style={…}` props are fine.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 
