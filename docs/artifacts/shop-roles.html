@@ -1,0 +1,155 @@
+<title>Owner and Worker Features</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: two role columns side by side (stack on phone), then an access table and short how-it-works cards */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --ink: #16181d; --muted: #5f6672; --line: #e4e5e1;
+  --accent: #0f766e; --accent-soft: #e6f3f1; --worker: #3f4b5c; --worker-soft: #eef0f3;
+  --yes: #067647; --no: #b42318; --amber: #a16207; --amber-soft: #fdf3dc;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1012; --surface: #16191d; --ink: #eceef0; --muted: #9aa3ad; --line: #262b31;
+  --accent: #2dd4bf; --accent-soft: #11302d; --worker: #c3cbd6; --worker-soft: #20252c;
+  --yes: #4ade80; --no: #f97066; --amber: #f4c25b; --amber-soft: #2e2510; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1012; --surface: #16191d; --ink: #eceef0; --muted: #9aa3ad; --line: #262b31;
+  --accent: #2dd4bf; --accent-soft: #11302d; --worker: #c3cbd6; --worker-soft: #20252c;
+  --yes: #4ade80; --no: #f97066; --amber: #f4c25b; --amber-soft: #2e2510; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 880px; margin: 0 auto; padding-block: 40px 64px; display: grid; gap: 32px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(28px, 6vw, 38px); letter-spacing: -0.02em; }
+h2 { font-size: 21px; margin-bottom: 14px; }
+h3 { font-size: 17px; }
+p { margin: 0; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.lead { color: var(--muted); font-size: 16px; max-width: 64ch; margin-top: 10px; }
+
+.roles { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 700px) { .roles { grid-template-columns: 1fr; } }
+.role { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: grid; gap: 14px; align-content: start; min-width: 0; }
+.role-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.badge { font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; }
+.owner .badge { background: var(--accent-soft); color: var(--accent); }
+.worker .badge { background: var(--worker-soft); color: var(--worker); }
+.tabs { font-size: 13px; color: var(--muted); }
+.feat { display: grid; gap: 2px; }
+.feat b { font-weight: 600; }
+.feat span { color: var(--muted); font-size: 14px; }
+
+.tbl { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 11px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: 0; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+td.c { text-align: center; white-space: nowrap; font-weight: 600; }
+.y { color: var(--yes); } .n { color: var(--no); }
+.small { font-size: 12.5px; color: var(--muted); font-weight: 500; display: block; }
+
+.how { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+@media (max-width: 700px) { .how { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: grid; gap: 8px; align-content: start; min-width: 0; }
+.card p { color: var(--muted); font-size: 14px; }
+.steps { font-size: 14px; color: var(--ink); margin: 0; padding-left: 18px; display: grid; gap: 3px; }
+.limits { background: var(--amber-soft); border-radius: 14px; padding: 18px 20px; display: grid; gap: 8px; }
+.limits h3 { color: var(--amber); }
+.limits ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+code { font-family: ui-monospace, "SFMono-Regular", Consolas, monospace; font-size: 13px; background: var(--accent-soft); color: var(--accent); padding: 1px 6px; border-radius: 5px; }
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Mobile Shop Manager · v2</p>
+    <h1>Owner and worker: who sees what</h1>
+    <p class="lead">Two logins, each on its own phone, sharing the same live data. The worker runs the counter. The owner sees everything, including costs and profit, which stay private and are never shown to the worker.</p>
+  </header>
+
+  <section class="roles">
+    <div class="role owner">
+      <div class="role-head"><h3>Owner (Admin)</h3><span class="badge">Full access</span></div>
+      <p class="tabs">Tabs: Today · Analytics · Stock · Customers · More</p>
+      <div class="feat"><b>Today</b><span>Sales, profit, net profit, cash/UPI/udhar split, live feed of worker sales, items that ran out today.</span></div>
+      <div class="feat"><b>Analytics</b><span>Day, month and year: sales, profit, expenses, net profit compared with the last period. Top items and per-worker totals.</span></div>
+      <div class="feat"><b>Worker profiles</b><span>What each worker sold, the code, the price sold at, and the profit on each sale.</span></div>
+      <div class="feat"><b>Items and price codes</b><span>Add items, set codes like <code>OA</code> = ₹500 cost, minimum price, low-stock limit. Restock and Excel import.</span></div>
+      <div class="feat"><b>Cost check with ⓘ</b><span>Costs are hidden even from the owner until he taps ⓘ and enters his PIN. He sets and changes the PIN himself.</span></div>
+      <div class="feat"><b>Customers and offers</b><span>Every customer with their number, what they bought each day and their status. Select customers and send an offer on WhatsApp or export contacts.</span></div>
+      <div class="feat"><b>Reorder → stock</b><span>Mark reorder items as bought, enter the qty and cost, and the stock goes up.</span></div>
+      <div class="feat"><b>Ledger and settings</b><span>Expenses, worker accounts, message templates, backup and export.</span></div>
+    </div>
+
+    <div class="role worker">
+      <div class="role-head"><h3>Worker</h3><span class="badge">Counter access</span></div>
+      <p class="tabs">Tabs: Stock · Sell · Orders · Customers · My Day</p>
+      <div class="feat"><b>Stock</b><span>Search by phone model or item and see the quantity and shelf location. No cost shown.</span></div>
+      <div class="feat"><b>Sell</b><span>Type the code (<code>OA</code>), the qty and the price actually sold at after bargaining. Pick or add the customer. Cash, UPI or Udhar.</span></div>
+      <div class="feat"><b>Pre-orders</b><span>Take an advance, mark it bought, then tell the customer it's ready on WhatsApp or by call, and collect the balance.</span></div>
+      <div class="feat"><b>Reorder list</b><span>Add out-of-stock items and send the list to the supplier on WhatsApp.</span></div>
+      <div class="feat"><b>Udhar</b><span>Who owes what. Take part-payments, send reminders, and edit the amount after a bargain (₹5,000 → ₹4,900, with a reason). An entry disappears when fully paid.</span></div>
+      <div class="feat"><b>Customers</b><span>Search and add customers (name, number, OK for offers).</span></div>
+      <div class="feat"><b>My Day</b><span>Today's own sales and totals. No profit shown.</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Access at a glance</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Action</th><th>Owner</th><th>Worker</th></tr></thead>
+      <tbody>
+        <tr><td>See cost price, minimum price, profit</td><td class="c y">Yes<span class="small">ⓘ + PIN for costs</span></td><td class="c n">Never</td></tr>
+        <tr><td>Set cost price and price codes</td><td class="c y">Yes</td><td class="c n">No</td></tr>
+        <tr><td>Add items, add stock, change quantity</td><td class="c y">Yes</td><td class="c n">No<span class="small">stock only drops by selling</span></td></tr>
+        <tr><td>Set the low-stock limit</td><td class="c y">Yes</td><td class="c n">No<span class="small">sees the "Low" tag</span></td></tr>
+        <tr><td>Record sales, pre-orders, udhar, payments</td><td class="c y">Yes</td><td class="c y">Yes</td></tr>
+        <tr><td>Edit an udhar amount (bargain)</td><td class="c y">Yes</td><td class="c y">Yes<span class="small">logged, owner sees it</span></td></tr>
+        <tr><td>Reorder list: add and send on WhatsApp</td><td class="c y">Yes</td><td class="c y">Yes</td></tr>
+        <tr><td>Reorder list: mark bought, add to stock</td><td class="c y">Yes</td><td class="c n">No</td></tr>
+        <tr><td>Add customers</td><td class="c y">Yes</td><td class="c y">Yes</td></tr>
+        <tr><td>Full customer list and send offers</td><td class="c y">Yes</td><td class="c n">No</td></tr>
+        <tr><td>Analytics, worker profiles, accounts, PIN</td><td class="c y">Yes</td><td class="c n">No</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>How the key things work</h2>
+    <div class="how">
+      <div class="card">
+        <h3>Price codes</h3>
+        <p>One item can have several qualities at different costs.</p>
+        <ol class="steps"><li>Owner sets <code>OA</code> = ₹500, <code>OB</code> = ₹510</li><li>Worker sells: <code>OA</code>, sold at ₹650</li><li>Owner sees ₹150 profit; the worker never sees ₹500</li></ol>
+      </div>
+      <div class="card">
+        <h3>Checking cost in front of a customer</h3>
+        <p>The owner taps ⓘ and enters his PIN. The cost shows for about 10 seconds and then hides itself. 5 wrong PINs lock it for 5 minutes.</p>
+      </div>
+      <div class="card">
+        <h3>Worker sale reaches the owner live</h3>
+        <p>Every sale reduces stock and updates the owner's Today, Analytics and that worker's profile within seconds, with no refresh needed.</p>
+      </div>
+      <div class="card">
+        <h3>Customer on every sale</h3>
+        <p>Search by name or number, or add a new one in the Sell screen. Required for udhar and pre-orders. This builds the owner's customer list for offers.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="limits">
+    <h3>WhatsApp messages (free wa.me links): good to know</h3>
+    <ul>
+      <li>The app opens WhatsApp with the message typed; someone taps Send for each customer.</li>
+      <li>It can't add people to a group or send in bulk automatically. Offers go through a quick one-by-one queue.</li>
+      <li>WhatsApp broadcast lists hold up to 256 contacts, and only reach customers who saved the shop's number.</li>
+      <li>Sending too many messages to people who don't know the number can get it reported or banned. Only message customers who said OK.</li>
+      <li>Text only: no automatic images or PDFs, and no delivery tracking.</li>
+    </ul>
+  </section>
+
+  <footer>All of these limits are enforced by the database itself, so changing the app on the worker's phone can't reveal costs.</footer>
+</div>

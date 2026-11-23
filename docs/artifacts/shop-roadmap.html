@@ -1,0 +1,176 @@
+<title>Shop Manager Build Roadmap</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one readable column (~760px), phases as a vertical numbered track, small reference tables below */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --ink: #16181d; --muted: #5f6672; --line: #e4e5e1;
+  --accent: #0f766e; --accent-soft: #e6f3f1; --amber: #a16207; --amber-soft: #fdf3dc; --red: #b42318;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1012; --surface: #16191d; --ink: #eceef0; --muted: #9aa3ad; --line: #262b31;
+  --accent: #2dd4bf; --accent-soft: #11302d; --amber: #f4c25b; --amber-soft: #2e2510; --red: #f97066; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1012; --surface: #16191d; --ink: #eceef0; --muted: #9aa3ad; --line: #262b31;
+  --accent: #2dd4bf; --accent-soft: #11302d; --amber: #f4c25b; --amber-soft: #2e2510; --red: #f97066; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 760px; margin: 0 auto; padding-block: 40px 64px; display: grid; gap: 36px; }
+h1, h2, h3 { font-family: var(--display); line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(28px, 6vw, 38px); letter-spacing: -0.02em; }
+h2 { font-size: 21px; margin-bottom: 14px; }
+h3 { font-size: 16px; }
+p { margin: 0; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.lead { color: var(--muted); font-size: 16px; max-width: 62ch; margin-top: 10px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.chip { border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 13px; font-weight: 500; }
+
+/* Phase track */
+.track { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: phase 0; }
+.phase { position: relative; display: grid; grid-template-columns: 40px 1fr; gap: 14px; padding-bottom: 22px; }
+.phase:not(:last-child)::before { content: ""; position: absolute; left: 19px; top: 40px; bottom: 0; width: 2px; background: var(--line); }
+.num { counter-increment: phase; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center;
+  font: 600 15px var(--display); background: var(--surface); border: 2px solid var(--accent); color: var(--accent); }
+.num::before { content: counter(phase); }
+.phase.first .num { background: var(--accent); color: var(--surface); }
+.body { min-width: 0; padding-top: 6px; display: grid; gap: 6px; }
+.body p { color: var(--muted); }
+.out { font-size: 13.5px; color: var(--ink); }
+.out b { color: var(--accent); font-weight: 600; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--amber-soft); color: var(--amber); margin-left: 6px; vertical-align: 2px; }
+
+/* Panels */
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.flow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+.flow span.s { background: var(--accent-soft); color: var(--ink); border-radius: 8px; padding: 6px 10px; font-weight: 500; }
+.flow span.a { color: var(--muted); }
+.note { color: var(--muted); font-size: 13.5px; margin-top: 12px; }
+.tbl { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px 10px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+td:first-child { font-weight: 600; white-space: nowrap; }
+.todo { display: grid; gap: 8px; margin: 0; padding-left: 20px; }
+.todo li::marker { color: var(--accent); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 640px) { .two { grid-template-columns: 1fr; } }
+footer { color: var(--muted); font-size: 13px; border-top: 1px solid var(--line); padding-top: 16px; }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Mobile Shop Manager · v2</p>
+    <h1>How we'll build it</h1>
+    <p class="lead">An app for the mobile repair and accessories shop, with one login for the owner and one for the worker, each on their own phone. It covers stock, sales with price codes, udhar, pre-orders, customers and WhatsApp messages, with private costs and live analytics for the owner.</p>
+    <div class="facts">
+      <span class="chip">All free tools</span>
+      <span class="chip">Starts empty: real shop data only</span>
+      <span class="chip">Phone-first</span>
+      <span class="chip">UI shown to the owner before the database is built</span>
+    </div>
+  </header>
+
+  <section>
+    <h2>Build steps</h2>
+    <ol class="track">
+      <li class="phase first"><div class="num"></div><div class="body">
+        <h3>Clickable screens first</h3>
+        <p>Every owner and worker screen, built in the new minimal design and working on a phone, with no database yet.</p>
+        <p class="out"><b>Result:</b> show it to the owner on his phone and change anything before the real build.</p>
+      </div></li>
+      <li class="phase"><div class="num"></div><div class="body">
+        <h3>Online database and privacy rules</h3>
+        <p>Tables for stock, price codes, sales, customers, udhar, pre-orders and reorders. Rules inside the database stop the worker's phone from ever reading cost or profit. Stock goes down and profit is worked out automatically on every sale.</p>
+        <p class="out"><b>Result:</b> a safe, shared database that starts empty.</p>
+      </div></li>
+      <li class="phase"><div class="num"></div><div class="body">
+        <h3>Login and roles</h3>
+        <p>Password login. The owner creates worker accounts. Workers can't open owner screens, and the owner's screens update live when the worker sells.</p>
+        <p class="out"><b>Result:</b> two phones, one shop, the same data.</p>
+      </div></li>
+      <li class="phase"><div class="num"></div><div class="body">
+        <h3>Design system</h3>
+        <p>One teal accent, plain white cards, large touch buttons, bottom sheets for forms. No logos or decoration.</p>
+      </div></li>
+      <li class="phase"><div class="num"></div><div class="body">
+        <h3>Worker screens</h3>
+        <p>Stock search, Sell (code + price sold at + customer), Orders (pre-orders and reorder list), Customers and Udhar, My Day.</p>
+      </div></li>
+      <li class="phase"><div class="num"></div><div class="body">
+        <h3>Owner screens</h3>
+        <p>Today, Analytics (day / month / year), worker profiles, Items and price codes, Customers and offers, Ledger, Settings and the cost PIN.</p>
+      </div></li>
+      <li class="phase"><div class="num"></div><div class="body">
+        <h3>WhatsApp messages <span class="tag">wa.me, free</span></h3>
+        <p>Order ready, udhar reminder, reorder list to the supplier, and an offer queue for many customers. Contacts export for WhatsApp broadcast lists.</p>
+      </div></li>
+      <li class="phase"><div class="num"></div><div class="body">
+        <h3>Backups</h3>
+        <p>An automatic nightly copy of the whole database, a daily ping so the free database never sleeps, and a CSV export in Settings.</p>
+      </div></li>
+      <li class="phase"><div class="num"></div><div class="body">
+        <h3>Go live</h3>
+        <p>Put the app online, add it to both phones' home screens, import the shop's stock from Excel, and test with real sales.</p>
+        <p class="out"><b>Result:</b> the shop starts using it.</p>
+      </div></li>
+    </ol>
+  </section>
+
+  <section class="panel">
+    <h2>What happens when the worker sells</h2>
+    <div class="flow">
+      <span class="s">Worker types code OA + ₹650</span><span class="a">→</span>
+      <span class="s">Saved online</span><span class="a">→</span>
+      <span class="s">Stock −1</span><span class="a">→</span>
+      <span class="s">Cost ₹500 added privately</span><span class="a">→</span>
+      <span class="s">Owner sees ₹650 sale, ₹150 profit</span>
+    </div>
+    <p class="note">This happens in a few seconds, with no refresh or approval step. The worker sees the ₹650 sale only, never the cost or the profit.</p>
+  </section>
+
+  <section>
+    <h2>Tools (all free)</h2>
+    <div class="tbl"><table>
+      <thead><tr><th>Part</th><th>Tool</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>App</td><td>React + Tailwind (current code)</td><td>Reuses the prototype; works on phone and computer</td></tr>
+        <tr><td>Database + login</td><td>Supabase (Postgres)</td><td>Years of data fit in the free tier; per-role privacy rules; live updates</td></tr>
+        <tr><td>On the phone</td><td>Installable web app</td><td>"Add to Home screen", opens full screen, no Play Store</td></tr>
+        <tr><td>Hosting</td><td>Netlify or Vercel</td><td>Free, with an https link for both phones</td></tr>
+        <tr><td>WhatsApp</td><td>wa.me links</td><td>Opens the chat with the message typed; one tap to send</td></tr>
+        <tr><td>Backups</td><td>GitHub Actions</td><td>Nightly copy; at most one day can be lost</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="two">
+    <div class="panel">
+      <h3 style="margin-bottom:10px">Setup we need to do</h3>
+      <ul class="todo">
+        <li>Create the Supabase project (free)</li>
+        <li>Create a Netlify or Vercel account (free)</li>
+        <li>Create a private GitHub repo for backups</li>
+        <li>Get the shop's stock list in Excel</li>
+      </ul>
+    </div>
+    <div class="panel">
+      <h3 style="margin-bottom:10px">Still to ask the owner</h3>
+      <ul class="todo">
+        <li>Sold below minimum price: allow and flag (default) or block?</li>
+        <li>Can a worker edit a sale after saving? (default: 10 minutes)</li>
+        <li>Any udhar limit per customer? (default: none)</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h3 style="margin-bottom:8px">Later, optional</h3>
+    <p class="note" style="margin-top:0">Meta WhatsApp API for automatic bulk offers and delivery status. It needs Meta approval and charges per message. Supabase Pro (about $25/month) once the owner pays, for built-in daily backups and no pausing.</p>
+  </section>
+
+  <footer>Plan date: November 2026. Every step is checked on a real phone before the next one starts.</footer>
+</div>

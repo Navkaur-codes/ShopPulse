@@ -1,0 +1,12 @@
+node_modules
+# Approved UI spec, kept locally only (its own repo); sessions read it at D:\client-project-2\clickthrough
+clickthrough/
+dist
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.claude/worktrees/
+.claude/settings.local.json
+supabase/.temp/
+supabase/.branches/

@@ -1,0 +1,278 @@
+<title>Shop App Site Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one wide column of three figures (site map, data flow, step flows); each SVG scrolls sideways inside its own frame on phones */
+:root {
+  --bg: #f7f7f5; --surface: #ffffff; --ink: #16181d; --muted: #5f6672; --line: #d9dbd6; --chip: #f0f1ee;
+  --accent: #0f766e; --accent-soft: #e2f1ef; --on-accent: #ffffff; --worker: #3f4b5c; --on-worker: #ffffff; --red: #b42318;
+  --display: "Space Grotesk", "Inter", system-ui, sans-serif; --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e1012; --surface: #16191d; --ink: #eceef0; --muted: #9aa3ad; --line: #30363d; --chip: #20252b;
+  --accent: #2dd4bf; --accent-soft: #11302d; --on-accent: #0e1012; --worker: #aab4c2; --on-worker: #0e1012; --red: #f97066; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e1012; --surface: #16191d; --ink: #eceef0; --muted: #9aa3ad; --line: #30363d; --chip: #20252b;
+  --accent: #2dd4bf; --accent-soft: #11302d; --on-accent: #0e1012; --worker: #aab4c2; --on-worker: #0e1012; --red: #f97066; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.wrap { max-width: 1040px; margin: 0 auto; padding-block: 40px 64px; display: grid; gap: 40px; }
+h1, h2 { font-family: var(--display); line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(28px, 6vw, 38px); letter-spacing: -0.02em; }
+h2 { font-size: 21px; }
+p { margin: 0; }
+.eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+.lead { color: var(--muted); font-size: 16px; max-width: 64ch; margin-top: 10px; }
+figure { margin: 0; display: grid; gap: 12px; }
+.frame { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; overflow-x: auto; }
+.frame svg { display: block; width: 100%; min-width: 760px; height: auto; color: var(--ink); }
+figcaption { color: var(--muted); font-size: 14px; max-width: 72ch; }
+.hint { font-size: 12.5px; color: var(--muted); }
+@media (min-width: 800px) { .hint { display: none; } }
+
+/* SVG parts */
+svg text { font-family: var(--body); font-size: 12.5px; fill: var(--ink); }
+svg .b { font-weight: 600; }
+svg .c { text-anchor: middle; }
+svg .m { fill: var(--muted); }
+svg .red { fill: var(--red); font-weight: 600; }
+svg .h { font-family: var(--display); font-size: 15px; font-weight: 600; }
+svg .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.2; }
+svg .tab { fill: var(--chip); }
+svg .acc { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.4; }
+svg .auto { fill: var(--surface); stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 4 3; }
+svg .head-o { fill: var(--accent); }
+svg .head-w { fill: var(--worker); }
+svg .on-o { fill: var(--on-accent); font-weight: 600; font-size: 14px; }
+svg .on-w { fill: var(--on-worker); font-weight: 600; font-size: 14px; }
+svg .ln { stroke: currentColor; stroke-width: 1.5; fill: none; }
+svg .deny { stroke: var(--red); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; }
+svg .arrow-red { fill: var(--red); }
+svg .ln-acc { stroke: var(--accent); stroke-width: 1.5; fill: none; }
+svg .arrow-acc { fill: var(--accent); }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">Mobile Shop Manager · v2</p>
+    <h1>Shop app site map</h1>
+    <p class="lead">What each login opens, how a worker's sale reaches the owner, and the three everyday flows: pre-orders, reorders and udhar.</p>
+  </header>
+
+  <!-- Figure 1: site map -->
+  <section>
+    <figure>
+      <h2>1. Screens for each login</h2>
+      <div class="frame">
+        <svg viewBox="0 0 1000 546" role="img" aria-label="Login leads to the Owner app with five tabs (Today, Analytics, Stock, Customers, More) or the Worker app with five tabs (Stock, Sell, Orders, Customers, My Day).">
+          <defs>
+            <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          </defs>
+
+          <!-- Login -->
+          <rect class="acc" x="400" y="16" width="200" height="44" rx="10"/>
+          <text class="c b" x="500" y="43">Login (name + password)</text>
+          <polyline class="ln" points="470,60 470,84 250,84 250,106" marker-end="url(#a1)"/>
+          <polyline class="ln" points="530,60 530,84 750,84 750,106" marker-end="url(#a1)"/>
+          <text class="c m" x="350" y="78">owner login</text>
+          <text class="c m" x="650" y="78">worker login</text>
+
+          <!-- Owner column -->
+          <rect class="head-o" x="20" y="110" width="460" height="40" rx="10"/>
+          <text class="c on-o" x="250" y="135">Owner (Admin): sees everything</text>
+
+          <rect class="box" x="20" y="166" width="460" height="64" rx="10"/>
+          <rect class="tab" x="28" y="174" width="112" height="48" rx="8"/>
+          <text class="c b" x="84" y="203">Today</text>
+          <text x="156" y="194">Sales · profit · net profit · cash/UPI/udhar</text>
+          <text class="m" x="156" y="212">Live worker sales · items out of stock today</text>
+
+          <rect class="box" x="20" y="240" width="460" height="64" rx="10"/>
+          <rect class="tab" x="28" y="248" width="112" height="48" rx="8"/>
+          <text class="c b" x="84" y="277">Analytics</text>
+          <text x="156" y="268">Day · Month · Year, vs last period</text>
+          <text class="m" x="156" y="286">Top items · per-worker totals · CSV</text>
+
+          <rect class="box" x="20" y="314" width="460" height="64" rx="10"/>
+          <rect class="tab" x="28" y="322" width="112" height="48" rx="8"/>
+          <text class="c b" x="84" y="351">Stock</text>
+          <text x="156" y="342">Search · add item · import Excel · restock</text>
+          <text class="m" x="156" y="360">ⓘ + PIN to see cost · reorder → Done</text>
+
+          <rect class="box" x="20" y="388" width="460" height="64" rx="10"/>
+          <rect class="tab" x="28" y="396" width="112" height="48" rx="8"/>
+          <text class="c b" x="84" y="425">Customers</text>
+          <text x="156" y="416">Purchase history · status · lists</text>
+          <text class="m" x="156" y="434">Send offer on WhatsApp · export contacts</text>
+
+          <rect class="box" x="20" y="462" width="460" height="64" rx="10"/>
+          <rect class="tab" x="28" y="470" width="112" height="48" rx="8"/>
+          <text class="c b" x="84" y="499">More</text>
+          <text x="156" y="490">Workers · Ledger · Price codes · Templates</text>
+          <text class="m" x="156" y="508">Cost PIN · low-stock limits · backup</text>
+
+          <!-- Worker column -->
+          <rect class="head-w" x="520" y="110" width="460" height="40" rx="10"/>
+          <text class="c on-w" x="750" y="135">Worker: counter only, no costs</text>
+
+          <rect class="box" x="520" y="166" width="460" height="64" rx="10"/>
+          <rect class="tab" x="528" y="174" width="112" height="48" rx="8"/>
+          <text class="c b" x="584" y="203">Stock</text>
+          <text x="656" y="194">Search by phone model or item</text>
+          <text class="m" x="656" y="212">Qty · shelf location · no cost shown</text>
+
+          <rect class="box" x="520" y="240" width="460" height="64" rx="10"/>
+          <rect class="tab" x="528" y="248" width="112" height="48" rx="8"/>
+          <text class="c b" x="584" y="277">Sell</text>
+          <text x="656" y="268">Code (OA) + qty + price sold at</text>
+          <text class="m" x="656" y="286">Customer · Cash / UPI / Udhar</text>
+
+          <rect class="box" x="520" y="314" width="460" height="64" rx="10"/>
+          <rect class="tab" x="528" y="322" width="112" height="48" rx="8"/>
+          <text class="c b" x="584" y="351">Orders</text>
+          <text x="656" y="342">Pre-orders: advance → ready → delivered</text>
+          <text class="m" x="656" y="360">Reorder list → send on WhatsApp</text>
+
+          <rect class="box" x="520" y="388" width="460" height="64" rx="10"/>
+          <rect class="tab" x="528" y="396" width="112" height="48" rx="8"/>
+          <text class="c b" x="584" y="425">Customers</text>
+          <text x="656" y="416">Search or add a customer</text>
+          <text class="m" x="656" y="434">Udhar: take payment · edit · reminder</text>
+
+          <rect class="box" x="520" y="462" width="460" height="64" rx="10"/>
+          <rect class="tab" x="528" y="470" width="112" height="48" rx="8"/>
+          <text class="c b" x="584" y="499">My Day</text>
+          <text x="656" y="490">Today's own sales and totals</text>
+          <text class="m" x="656" y="508">No profit shown</text>
+        </svg>
+      </div>
+      <p class="hint">Swipe sideways to see the whole diagram.</p>
+      <figcaption>One login screen. The account's role decides which app opens. Each app has five tabs at the bottom of the phone screen.</figcaption>
+    </figure>
+  </section>
+
+  <!-- Figure 2: data flow -->
+  <section>
+    <figure>
+      <h2>2. How a worker's sale reaches the owner</h2>
+      <div class="frame">
+        <svg viewBox="0 0 1000 320" role="img" aria-label="The worker phone saves a sale to the shared database, which reduces stock and records cost and profit for the owner only. The owner phone updates live. Cost and profit are blocked from the worker. The owner sees cost only with the i button and a PIN.">
+          <defs>
+            <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+            <marker id="a2r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-red" d="M0,0 L10,5 L0,10 z"/></marker>
+            <marker id="a2a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrow-acc" d="M0,0 L10,5 L0,10 z"/></marker>
+          </defs>
+
+          <!-- Worker phone -->
+          <rect class="box" x="20" y="44" width="210" height="236" rx="20"/>
+          <text class="c h" x="125" y="76">Worker phone</text>
+          <rect class="tab" x="40" y="96" width="170" height="52" rx="10"/>
+          <text class="c b" x="125" y="118">Sell</text>
+          <text class="c" x="125" y="137">OA · qty 1 · ₹650</text>
+          <text class="c m" x="125" y="238">Sees the ₹650 sale</text>
+          <text class="c m" x="125" y="256">Never cost or profit</text>
+
+          <!-- Database -->
+          <rect class="box" x="370" y="24" width="260" height="276" rx="14"/>
+          <text class="c h" x="500" y="54">Shared online database</text>
+          <text class="c m" x="500" y="72">one copy of the data for both phones</text>
+          <rect class="tab" x="390" y="88" width="220" height="40" rx="8"/>
+          <text class="c" x="500" y="113">Sale saved · ₹650</text>
+          <rect class="tab" x="390" y="138" width="220" height="40" rx="8"/>
+          <text class="c" x="500" y="163">Stock −1 (automatic)</text>
+          <rect class="acc" x="390" y="188" width="220" height="40" rx="8"/>
+          <text class="c" x="500" y="213">Cost ₹500 · owner only</text>
+          <rect class="acc" x="390" y="238" width="220" height="40" rx="8"/>
+          <text class="c" x="500" y="263">Profit ₹150 · owner only</text>
+
+          <!-- Owner phone -->
+          <rect class="box" x="770" y="44" width="210" height="236" rx="20"/>
+          <text class="c h" x="875" y="76">Owner phone</text>
+          <rect class="tab" x="790" y="96" width="170" height="40" rx="10"/>
+          <text class="c" x="875" y="121">Today sales +₹650</text>
+          <rect class="acc" x="790" y="144" width="170" height="40" rx="10"/>
+          <text class="c" x="875" y="169">Profit +₹150</text>
+          <text class="c m" x="875" y="238">Also in Analytics and</text>
+          <text class="c m" x="875" y="256">the worker's profile</text>
+
+          <!-- Arrows -->
+          <line class="ln" x1="230" y1="118" x2="368" y2="118" marker-end="url(#a2)"/>
+          <text class="c b" x="299" y="108">saves sale</text>
+
+          <line class="ln" x1="630" y1="118" x2="768" y2="118" marker-end="url(#a2)"/>
+          <text class="c b" x="699" y="108">live update</text>
+          <text class="c m" x="699" y="136">within seconds</text>
+
+          <line class="deny" x1="370" y1="208" x2="232" y2="208" marker-end="url(#a2r)"/>
+          <text class="c red" x="300" y="198">cost &amp; profit</text>
+          <text class="c red" x="300" y="226">blocked</text>
+
+          <line class="ln-acc" x1="770" y1="222" x2="632" y2="222" marker-end="url(#a2a)"/>
+          <text class="c b" x="700" y="212">ⓘ + PIN</text>
+          <text class="c m" x="700" y="240">shows cost for 10 s</text>
+        </svg>
+      </div>
+      <p class="hint">Swipe sideways to see the whole diagram.</p>
+      <figcaption>The worker saves once. The database lowers the stock and adds the private cost on its own, and the owner's screens update without a refresh. The red dashed line is enforced by the database itself, so the worker's phone can't read cost or profit even if someone changes the app.</figcaption>
+    </figure>
+  </section>
+
+  <!-- Figure 3: flows -->
+  <section>
+    <figure>
+      <h2>3. Everyday flows, step by step</h2>
+      <div class="frame">
+        <svg viewBox="0 0 1000 300" role="img" aria-label="Pre-order: advance taken, bought from market, ready message or call, delivered with balance, added to ledger. Reorder: out of stock, added to reorder list, sent on WhatsApp, owner marks done with quantity, stock goes up. Udhar: sale on udhar, part payment, edit after bargain, balance zero, removed from list.">
+          <defs>
+            <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="currentColor"/></marker>
+          </defs>
+
+          <!-- Row: Pre-order (y 24-68) -->
+          <text class="h" x="20" y="51">Pre-order</text>
+          <rect class="box" x="150" y="24" width="150" height="44" rx="10"/><text class="c" x="225" y="51">Advance taken</text>
+          <line class="ln" x1="300" y1="46" x2="320" y2="46" marker-end="url(#a3)"/>
+          <rect class="box" x="322" y="24" width="150" height="44" rx="10"/><text class="c" x="397" y="51">Bought from market</text>
+          <line class="ln" x1="472" y1="46" x2="492" y2="46" marker-end="url(#a3)"/>
+          <rect class="box" x="494" y="24" width="150" height="44" rx="10"/><text class="c" x="569" y="51">Ready: message/call</text>
+          <line class="ln" x1="644" y1="46" x2="664" y2="46" marker-end="url(#a3)"/>
+          <rect class="box" x="666" y="24" width="150" height="44" rx="10"/><text class="c" x="741" y="51">Delivered + balance</text>
+          <line class="ln" x1="816" y1="46" x2="836" y2="46" marker-end="url(#a3)"/>
+          <rect class="auto" x="838" y="24" width="150" height="44" rx="10"/><text class="c" x="913" y="51">Added to ledger</text>
+
+          <!-- Row: Reorder (y 106-150) -->
+          <text class="h" x="20" y="133">Reorder</text>
+          <rect class="auto" x="150" y="106" width="150" height="44" rx="10"/><text class="c" x="225" y="133">Out of stock</text>
+          <line class="ln" x1="300" y1="128" x2="320" y2="128" marker-end="url(#a3)"/>
+          <rect class="box" x="322" y="106" width="150" height="44" rx="10"/><text class="c" x="397" y="133">Added to reorder</text>
+          <line class="ln" x1="472" y1="128" x2="492" y2="128" marker-end="url(#a3)"/>
+          <rect class="box" x="494" y="106" width="150" height="44" rx="10"/><text class="c" x="569" y="133">Sent on WhatsApp</text>
+          <line class="ln" x1="644" y1="128" x2="664" y2="128" marker-end="url(#a3)"/>
+          <rect class="acc" x="666" y="106" width="150" height="44" rx="10"/><text class="c" x="741" y="133">Done + qty + cost</text>
+          <line class="ln" x1="816" y1="128" x2="836" y2="128" marker-end="url(#a3)"/>
+          <rect class="auto" x="838" y="106" width="150" height="44" rx="10"/><text class="c" x="913" y="133">Stock goes up</text>
+
+          <!-- Row: Udhar (y 188-232) -->
+          <text class="h" x="20" y="215">Udhar</text>
+          <rect class="box" x="150" y="188" width="150" height="44" rx="10"/><text class="c" x="225" y="215">Sale on udhar</text>
+          <line class="ln" x1="300" y1="210" x2="320" y2="210" marker-end="url(#a3)"/>
+          <rect class="box" x="322" y="188" width="150" height="44" rx="10"/><text class="c" x="397" y="215">Part payment</text>
+          <line class="ln" x1="472" y1="210" x2="492" y2="210" marker-end="url(#a3)"/>
+          <rect class="box" x="494" y="188" width="150" height="44" rx="10"/><text class="c" x="569" y="215">Edit after bargain</text>
+          <line class="ln" x1="644" y1="210" x2="664" y2="210" marker-end="url(#a3)"/>
+          <rect class="auto" x="666" y="188" width="150" height="44" rx="10"/><text class="c" x="741" y="215">Balance ₹0</text>
+          <line class="ln" x1="816" y1="210" x2="836" y2="210" marker-end="url(#a3)"/>
+          <rect class="auto" x="838" y="188" width="150" height="44" rx="10"/><text class="c" x="913" y="215">Removed from list</text>
+
+          <!-- Legend -->
+          <rect class="box" x="150" y="262" width="28" height="20" rx="5"/><text class="m" x="186" y="277">Owner or worker</text>
+          <rect class="acc" x="330" y="262" width="28" height="20" rx="5"/><text class="m" x="366" y="277">Owner only</text>
+          <rect class="auto" x="480" y="262" width="28" height="20" rx="5"/><text class="m" x="516" y="277">Happens automatically</text>
+        </svg>
+      </div>
+      <p class="hint">Swipe sideways to see the whole diagram.</p>
+      <figcaption>Most steps can be done by either login. Only adding stock (reorder Done) is owner-only, because it needs the cost price. Edit after bargain: e.g. ₹5,000 udhar changed to ₹4,900, logged with who changed it and why.</figcaption>
+    </figure>
+  </section>
+</div>
