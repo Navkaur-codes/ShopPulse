@@ -149,6 +149,11 @@
 - Tests: `npx vitest run src/features/owner` → 11 passed; full `npx vitest run` → 37 passed; `npx tsc -b` clean.
 - Notes for Main: the mock `cost.setPin/changePin/resetPin` don't call `changed()`, so the PIN page reloads itself after saving. Sample bills for today are stamped just before "now", so before 9 am they sit outside the 9a–8p hour chart.
 
+### 2026-12-16 · Session B · End of Stage 1 session
+- Committed `fefec1c` on `feat/owner` (not pushed; push at the milestone).
+- Session board (for the Integrator to update; table left as is to avoid merge conflicts): **B: Owner insights · Stage 1 · done · fefec1c · waiting on CHECKPOINT 1 merge**.
+- Stage 2 starting point: Analytics/Workers/Ledger use `owner.period` and already refresh via `useData` (`live.subscribe`).
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 
