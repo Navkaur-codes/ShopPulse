@@ -109,6 +109,14 @@
   - `supabase/tests/security.sql` on the real test project → **ALL SECURITY CHECKS PASSED**; afterwards 0 users, profiles, items, sales and log rows (rolled back);
   - live REST API with only the anon key: every table → 401 permission denied; functions → permission denied; `private` schema → 406 not exposed.
 
+### 2026-12-15 · Main · Stage 0 (decision: email setup at go-live)
+- User's decisions:
+  - the current Supabase project stays the **test** project;
+  - the real project is created later, after the app is built;
+  - the Gmail SMTP setup and the live test of the email codes happen at go-live.
+- Done: `docs/email-setup.md` (sending Gmail + App Password, Supabase secrets, owner account, deploy commands, the test list, troubleshooting). `claude-progressive.md` updated: CHECKPOINT 0 = deploy in mock mode with headers checked.
+- Notes for others: owner-only and worker-account flows can't be used on a real project until the email setup is done; build and demo in mock mode (code `K7P-4QX-9MZ`).
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 

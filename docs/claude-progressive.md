@@ -9,13 +9,14 @@
 - **Old prototype v1** (`src/pages/**`, `src/data/seed.ts`): delete once replaced. Nothing from it ships.
 - **Empty database at go-live.** The shop adds its products itself (Excel import or Add item). No sample data outside mock mode.
 - **Done:** PLAN.md, prompts.md and `docs/context/context-A…D.md` match the approved click-through.
-- **Live:** nothing yet. Target by the end of Stage 0: "hello + login" deployed on Cloudflare Pages against the **test** Supabase project.
+- **Databases:** the Supabase **test** project (`ammtcatcdsboyqvidsmx`) has the schema, and `supabase/tests/security.sql` passes there. It is for testing only. The **real (production) project is made later**, after the app is built.
+- **Email codes: moved to go-live (user's decision, 15 Dec 2026).** The code is built (`send-code`, `manage-worker`, SQL checks); the Gmail, secrets, deploy and live test follow `docs/email-setup.md`. Until then the owner can't pass the code step on a real project, so screens are built and demoed in mock mode.
+- **Live:** nothing yet. Target by the end of Stage 0: the app deployed on Cloudflare Pages (mock mode) with the security headers checked.
 - **Next checkpoint:** CHECKPOINT 0 needs:
   - the schema, RLS and checked functions in `supabase/`;
   - contracts + ports with mock and Supabase modes;
   - the shared UI kit and app shell with the role guard;
-  - the owner email-code login working;
-  - the deploy live;
+  - the deploy live (mock mode; owner email-code login is tested at go-live, `docs/email-setup.md`);
   - contracts frozen.
 
 ## Stage 0 goals (Main only)
@@ -38,6 +39,7 @@
 - Mock mode is the default (`VITE_DATA_MODE=mock`) until CHECKPOINT 2.
 - Test Supabase project only. The user creates it and pastes keys into `.env`, never into chat.
 - 📌 checkpoint after every finished step; the user does every git write.
+- **Push only at milestones (user's choice):** checkpoints give `git add` + `git commit`; `git push` and deploys only at a big milestone (end of a stage, a demo, go-live). Worktrees share the local repo, so merges need no push.
 
 ## Decisions pending (ask the owner; build with the default)
 - Sold below minimum price → default: allow, flag red in the worker profile.
