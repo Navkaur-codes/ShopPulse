@@ -142,6 +142,13 @@
 - Handover: `claude-progressive.md` rewritten for Stage 1 (sessions A–D, mock mode, CHECKPOINT 1 run by the Integrator).
 - Tests: `npx vitest run` → 26 passed; `npx tsc -b` clean; `npm run build` OK.
 
+### 2026-12-16 · A (Counter) · Stage 1 screens
+- `src/features/worker`: Stock (StockBrowser; Out rows get Add to reorder + Pre-order), Bill (one code box for `OA`/`F1`, Stock / Repair / On-spot, qty capped at stock, Cash / UPI / Udhar, Save → `bills.record`, toast with Undo → `bills.void`), My Day (totals, cash/UPI/udhar split, my bills, my expenses + Add expense, Log out).
+- No cost/min/profit on any worker screen; the only cost is the on-spot CP the worker types, on that unsaved line. Default price = `PriceCode.price` / `Item.price`.
+- New in the folder: `BillSheets.tsx` (repair picker, on-spot sheet), `day.ts` (`dayTotals`, pure), `worker.test.tsx`.
+- Checked at 375px, light and dark, in mock mode: mixed bill saved, Undo restores, Out filter actions.
+- Tests: `npx vitest run src/features/worker` → 6 passed; full `npx vitest run` → 32 passed; `npx tsc -b` clean. No contract change requests.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 
