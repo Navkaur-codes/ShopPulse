@@ -120,6 +120,16 @@
 ### 2026-12-15 · Main · Stage 0 (deploy method)
 - User's decision: Cloudflare Pages **connected to GitHub**, with production branch **`release`** and preview builds off. Pushing `main` never deploys; a milestone deploy = `git push origin main:release`. Steps in `docs/deploy.md`. (Wrangler's broad login, which includes Billing Write, is not used.)
 
+### 2026-12-15 · Main · Stage 0 (first deploy)
+- Live: **https://shelflekha.pages.dev** (Cloudflare Pages from GitHub, production branch `release` = `d94226d`, mock mode).
+- Checked live:
+  - all security headers present (CSP, HSTS, nosniff, DENY, referrer, permissions, COOP);
+  - no inline scripts; the CSP blocked an injected inline and an outside script on the real site;
+  - no service/secret key in the bundle; assets immutable; SPA routes work;
+  - phone width: login → email-code step → owner tabs → More, with no console errors;
+  - only `shelflekha-dark` in localStorage.
+- Fix: Cloudflare adds `Access-Control-Allow-Origin: *` by default; `public/_headers` now detaches it (`! Access-Control-Allow-Origin`). Live after the next `release` push.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 
