@@ -142,8 +142,17 @@
 - Handover: `claude-progressive.md` rewritten for Stage 1 (sessions A–D, mock mode, CHECKPOINT 1 run by the Integrator).
 - Tests: `npx vitest run` → 26 passed; `npx tsc -b` clean; `npm run build` OK.
 
+### 2026-12-16 · D · Stage 1 screens (mock)
+- Owner Stock (`/o/stock`): Add item (Simple / With codes, category remembered, codes checked against stock + repair codes), Import (CSV preview with row errors → `stock.importItems`, template download), item sheet (fits, prices, codes, `CostReveal`, low alert Save / Apply to category, Restock, Add to reorder), Restock, Reorder Done / Delete / "Add as a new item".
+- Repair (`/o/repair`): search, `CostReveal` per code, "Done N times this month", add / edit / delete with Undo.
+- Categories (add, hide / show) and Shop settings (name, supplier WhatsApp, default low-stock).
+- Checked at 375px light + dark in mock mode: a 20-row CSV flagged its bad row and imported 19.
+- Tests: `npx vitest run src/features/items src/features/admin` → 6 passed; `npx tsc -b` clean.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
+- 2026-12-16 · D · `repairs.save`: make `cost` optional (`number | null` = keep the old cost) · editing a repair's name now makes the owner type the cost again, because the screen never loads the old cost (T1) · Main: pending
+- 2026-12-16 · D · package for reading `.xlsx` (e.g. SheetJS) · import takes CSV only today ("Excel: Save as CSV"); the owner's sheet is Excel · optional; Main: pending
 
 ## Notes between sessions
 <!-- Append: date · from → to · note. Binding once Main confirms. -->
