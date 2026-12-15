@@ -117,6 +117,9 @@
 - Done: `docs/email-setup.md` (sending Gmail + App Password, Supabase secrets, owner account, deploy commands, the test list, troubleshooting). `claude-progressive.md` updated: CHECKPOINT 0 = deploy in mock mode with headers checked.
 - Notes for others: owner-only and worker-account flows can't be used on a real project until the email setup is done; build and demo in mock mode (code `K7P-4QX-9MZ`).
 
+### 2026-12-15 · Main · Stage 0 (deploy method)
+- User's decision: Cloudflare Pages **connected to GitHub**, with production branch **`release`** and preview builds off. Pushing `main` never deploys; a milestone deploy = `git push origin main:release`. Steps in `docs/deploy.md`. (Wrangler's broad login, which includes Billing Write, is not used.)
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 
