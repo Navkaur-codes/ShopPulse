@@ -14,12 +14,12 @@
 ## Session board
 | Session | Stage | Status | Last commit | Waiting on |
 |---|---|---|---|---|
-| Main | 0 | ready to start | — | user: git init, Supabase test project |
-| A: Counter | — | not started | — | CHECKPOINT 0 |
-| B: Owner insights | — | not started | — | CHECKPOINT 0 |
-| C: Customers & orders | 1 | Stage 1 done | 4d271e7 | Integrator: CHECKPOINT 1 merge |
-| D: Stock-in & operations | — | not started | — | CHECKPOINT 0 |
-| Integrator (merges) | — | starts at CHECKPOINT 1 | — | A–D Stage 1 done |
+| Main | 0 | done; handles contract change requests | c97cb4c | D's 2 requests; Stage 2 stage file |
+| A: Counter | 1 | done, merged | 3b4a74e | owner feedback → Stage 2 |
+| B: Owner insights | 1 | done, merged | d3d13eb | owner feedback → Stage 2 |
+| C: Customers & orders | 1 | done, merged | 39beedc | owner feedback → Stage 2 |
+| D: Stock-in & operations | 1 | done, merged | 0f34f48 | owner feedback → Stage 2; Main on its requests |
+| Integrator (merges) | 1 | CHECKPOINT 1 merged | e6fe33c | user: milestone push + owner demo |
 
 ## User setup checklist
 - [ ] Private GitHub repo created; 2-Step Verification on GitHub
@@ -175,6 +175,14 @@
 - Categories (add, hide / show) and Shop settings (name, supplier WhatsApp, default low-stock).
 - Checked at 375px light + dark in mock mode: a 20-row CSV flagged its bad row and imported 19.
 - Tests: `npx vitest run src/features/items src/features/admin` → 6 passed; `npx tsc -b` clean.
+
+### 2026-12-16 · Integrator · CHECKPOINT 1 (Stage 1 merged)
+- Sessions: A ✅ B ✅ C ✅ D ✅. Each branch was clean, committed, touched only its owned paths (+ `docs/progress.md`), and passed its full tests + `npx tsc -b` in its worktree (A 32, B 37, C 37, D 32).
+- Merged into `main` in order: A `9b9cd7c`, B `8e2bd3e`, C `42fea42`, D `e6fe33c`. Only `docs/progress.md` conflicted (appended entries); every entry from both sides kept. No code conflicts, no integration fixes.
+- After all merges: `npx vitest run` → 60 passed; `npx tsc -b` clean; `npm run build` OK.
+- Clicked through at 375px in mock mode: worker Stock, Bill, Orders, Customers, My Day, Log out; worker sent away from `/o/*`; owner login + email code → Analytics, Stock, Repair, Customers, More and all 8 More pages. No console errors.
+- Open for Main: D's two contract change requests (below). Noted, not requested: Undo after Mark bought / Delivered / udhar payment (C) and after Restock (D) needs new functions; the Repair page's "Done N times" counts come from `owner.period` (carries line costs, never shown), and a counts-only call would be cleaner.
+- For the owner demo (decide at Stage 2): the three pending decisions in `claude-progressive.md`, plus whether he wants the missing Undo buttons and `.xlsx` import.
 
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
