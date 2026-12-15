@@ -149,6 +149,18 @@
 - Checked at 375px, light and dark, in mock mode: mixed bill saved, Undo restores, Out filter actions.
 - Tests: `npx vitest run src/features/worker` → 6 passed; full `npx vitest run` → 32 passed; `npx tsc -b` clean. No contract change requests.
 
+### 2026-12-16 · Session B · Stage 1 (Owner insights)
+- Done (`src/features/owner/**`): Analytics (Day/Month/Year, ‹ › + date/month picker, category chips, Sales/Profit/Expenses/Net with ▲▼ vs the same span, bills + cash/UPI/udhar, Stock/Repair/On-spot/Pre-order split, bars by hour/day/month with tap-to-drill, Day: everything sold with below-min rows red + expenses + udhar given/collected, Repairs by code, Top items, By category, Export CSV via `toCsv`); Workers (list with this month's sales, Add worker with name + password ≥ 10 + email code, profile Today/7/30 days with "N below minimum" and sales by day, Reset password, Disable/Enable); Ledger & expenses (last 7 days, Sale/Repair/On-spot/Pre-order/Bill labels, Expense with who, Udhar paid, Advance, in/out per day, delivered pre-order shows only the balance); Cost PIN (status, Set/Change/Forgot each with email code, show for 5/10/30 s); Activity log with filters; Devices (log out one / all others).
+- Data only through ports (`owner.period`, `workers.*`, `cost.*`, `audit.list`, `devices.*`, `shop.saveSettings` for pinSeconds); no cost is loaded outside `CostReveal`'s flow (owner period data carries line cost/min by contract, used for profit only).
+- Checked in the browser at 375px, light and dark: day totals = sum of listed lines, Month bar → that day, Year = 12 bars, Hide amounts blurs every ₹, Change PIN logs to Activity, device log-out works; no console errors.
+- Tests: `npx vitest run src/features/owner` → 11 passed; full `npx vitest run` → 37 passed; `npx tsc -b` clean.
+- Notes for Main: the mock `cost.setPin/changePin/resetPin` don't call `changed()`, so the PIN page reloads itself after saving. Sample bills for today are stamped just before "now", so before 9 am they sit outside the 9a–8p hour chart.
+
+### 2026-12-16 · Session B · End of Stage 1 session
+- Committed `fefec1c` on `feat/owner` (not pushed; push at the milestone).
+- Session board (for the Integrator to update; table left as is to avoid merge conflicts): **B: Owner insights · Stage 1 · done · fefec1c · waiting on CHECKPOINT 1 merge**.
+- Stage 2 starting point: Analytics/Workers/Ledger use `owner.period` and already refresh via `useData` (`live.subscribe`).
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 
