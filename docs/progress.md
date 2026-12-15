@@ -6,7 +6,7 @@
 ## Stages
 | Stage | Goal | Checkpoint | Status |
 |---|---|---|---|
-| 0 Foundation | Schema + RLS + checked functions, contracts + ports, shared UI, shell, owner email code, deploy | CHECKPOINT 0 | not started |
+| 0 Foundation | Schema + RLS + checked functions, contracts + ports, shared UI, shell, owner email code, deploy | CHECKPOINT 0 | done 15 Dec 2026 (email codes at go-live) |
 | 1 Screens on sample data | All owner and worker screens working in mock mode, phone-first | CHECKPOINT 1 = owner demo on his phone | — |
 | 2 Real database | Switch to the test Supabase project, apply the owner's changes, security checks | CHECKPOINT 2 = two-phone test | — |
 | 3 Go live | Real stock import, encrypted backups, PWA install, production project | CHECKPOINT 3 = go live | — |
@@ -129,6 +129,18 @@
   - phone width: login → email-code step → owner tabs → More, with no console errors;
   - only `shelflekha-dark` in localStorage.
 - Fix: Cloudflare adds `Access-Control-Allow-Origin: *` by default; `public/_headers` now detaches it (`! Access-Control-Allow-Origin`). Live after the next `release` push.
+
+### 2026-12-15 · Main · Stage 0 done (CHECKPOINT 0)
+- The CORS fix is live: no `Access-Control-Allow-Origin` on the page, assets or routes; CSP still present. `release` = `main` = `c97cb4c`.
+- CHECKPOINT 0:
+  - ✅ schema, RLS (default deny), checked functions, audit, security tests (pass on PGlite and the test project);
+  - ✅ contracts + ports (mock + supabase);
+  - ✅ shared UI + shell + role guard;
+  - ✅ deploy live with headers checked;
+  - ⏸ owner email-code login → go-live (user's decision; `docs/email-setup.md`).
+  - **Contracts frozen.**
+- Handover: `claude-progressive.md` rewritten for Stage 1 (sessions A–D, mock mode, CHECKPOINT 1 run by the Integrator).
+- Tests: `npx vitest run` → 26 passed; `npx tsc -b` clean; `npm run build` OK.
 
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
