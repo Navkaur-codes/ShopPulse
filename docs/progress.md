@@ -142,11 +142,20 @@
 - Handover: `claude-progressive.md` rewritten for Stage 1 (sessions A–D, mock mode, CHECKPOINT 1 run by the Integrator).
 - Tests: `npx vitest run` → 26 passed; `npx tsc -b` clean; `npm run build` OK.
 
+### 2026-12-16 · C · Stage 1 (Customers & orders)
+- Orders (`/w/orders`): Pre-orders | Reorder (shared `ReorderList`). Pre-order cards Advance → Bought (cost price) → Delivered (final price ≥ advance, Cash / UPI / Udhar); Tell customer (editable WhatsApp), Call, Bargain (`PriceEditSheet`), × delete with 5 s Undo (`restore`); Delivered (n) folded.
+- Worker Customers (`/w/customers`): All (server search, max 30) + add | Udhar (n): total card, Take payment (Full chip, Cash / UPI), Remind, Edit amount, history sheet; entries leave at ₹0.
+- Owner Customers (`/o/customers`): search, filters All / Today / This week / Bought item (category) / Udhar / Offers OK; Select all → Send offer (one per screen, skips no "offers OK", never auto-sends), Add to list, Export .vcf, Copy numbers; customer sheet with Call, WhatsApp, udhar cards, pre-orders, Bought by day.
+- Templates (`/o/more/templates`). `src/lib/whatsapp.ts`: `waLink`/`telLink` accept spaces, dashes and a typed +91; `toVcf` added.
+- Not built (no port): Undo after Mark bought, Delivered and udhar payments (the click-through had them). Not requested; raise for Stage 2 if the owner wants them.
+- Tests: `npx vitest run src/features/customers src/features/orders` → 11 passed; full `npx vitest run` → 37 passed; `npx tsc -b` clean. Checked at 375px, light and dark, no console errors.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 
 ## Notes between sessions
 <!-- Append: date · from → to · note. Binding once Main confirms. -->
+- 2026-12-16 · C → all · `waLink`/`telLink` now accept "98765 43210", "98765-43210" and "+91 …"; still `null` for anything that isn't a 6–9 mobile.
 
 ## Trap overrides
 <!-- Append: date · session · trap id · what was allowed and why · approved by -->
