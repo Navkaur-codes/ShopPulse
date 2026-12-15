@@ -17,7 +17,7 @@
 | Main | 0 | ready to start | — | user: git init, Supabase test project |
 | A: Counter | — | not started | — | CHECKPOINT 0 |
 | B: Owner insights | — | not started | — | CHECKPOINT 0 |
-| C: Customers & orders | — | not started | — | CHECKPOINT 0 |
+| C: Customers & orders | 1 | Stage 1 done | 4d271e7 | Integrator: CHECKPOINT 1 merge |
 | D: Stock-in & operations | — | not started | — | CHECKPOINT 0 |
 | Integrator (merges) | — | starts at CHECKPOINT 1 | — | A–D Stage 1 done |
 
