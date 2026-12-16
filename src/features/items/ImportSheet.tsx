@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Download, FileSpreadsheet } from 'lucide-react'
 import { api, useData } from '../../ports'
 import { parseImport } from '../../lib/logic'
+import { readXlsx } from '../../lib/xlsx'
 import { errorText, useApp } from '../../components/state'
 import { Btn, Label, Loading, Pill, Sheet, cx } from '../../components/ui'
 import { IMPORT_COLUMNS, csvRecords, downloadTemplate } from './importFile'
@@ -18,8 +19,10 @@ export function ImportSheet({ onClose }: { onClose: () => void }) {
   const pick = async (f: File | undefined) => {
     setErr('')
     if (!f) return
-    if (!/\.csv$/i.test(f.name)) { setErr('Save the sheet as CSV first (Excel: File → Save as → CSV), then pick that file.'); return }
-    const records = csvRecords(await f.text())
+    const xlsx = /\.xlsx$/i.test(f.name)
+    if (!xlsx && !/\.csv$/i.test(f.name)) { setErr('Pick an Excel (.xlsx) or .csv file.'); return }
+    let records: Record<string, string>[]
+    try { records = xlsx ? readXlsx(new Uint8Array(await f.arrayBuffer())) : csvRecords(await f.text()) } catch (e) { setErr(errorText(e)); return }
     if (!records.length) { setErr('That file has no rows under the header.'); return }
     setLoaded({ file: f.name, records })
   }
@@ -43,10 +46,10 @@ export function ImportSheet({ onClose }: { onClose: () => void }) {
       footer={result && <Btn variant="primary" block onClick={doImport} disabled={busy || !result.ok.length}>Import {result.ok.length} good rows</Btn>}>
       {!loaded ? (
         <div className="space-y-3">
-          <p className="text-muted">Pick a .csv with columns: {IMPORT_COLUMNS.join(', ')} (blank code = simple item). In Excel use File → Save as → CSV.</p>
+          <p className="text-muted">Pick an .xlsx or .csv with columns: {IMPORT_COLUMNS.join(', ')} (blank code = simple item).</p>
           <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl bg-accent px-4 font-medium text-onaccent">
             <FileSpreadsheet size={18} />Pick file
-            <input type="file" accept=".csv,text/csv" className="sr-only" aria-label="Pick file" onChange={(e) => pick(e.target.files?.[0])} />
+            <input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="sr-only" aria-label="Pick file" onChange={(e) => pick(e.target.files?.[0])} />
           </label>
           <Btn block variant="ghost" onClick={downloadTemplate}><Download size={18} />Download template</Btn>
           {err && <div className="text-[13px] text-bad">{err}</div>}

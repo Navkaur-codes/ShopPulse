@@ -218,6 +218,11 @@
 - `supabase/dev/test-accounts.sql` now **fails closed**: one transaction whose first statement refuses unless `private.test_project_marker` exists (created only by `supabase/dev/mark-test-project.sql`, run once on the test project) **and** no owner email is set. An owner-email check alone would fail open on a new real project before `setup-owner.sql`.
 - Tested on PGlite: no marker → refused, nothing written; marker + owner email → refused, nothing written; marker only → runs. The test project is now marked (still 0 rows).
 
+### 2026-12-16 · D · Stage 2 code (tests on mock)
+- Restock toast has Undo (`stock.undoRestock(purchaseId)`); repair edit sends `cost: null` when the cost is left blank; Import takes `.xlsx` (`readXlsx`) and `.csv`.
+- Tests: `npx vitest run src/features/items src/features/admin` → 8 passed; `npx tsc -b` clean.
+- Live checks on the test project not run yet: the worktree `.env` still has `VITE_DATA_MODE=mock`.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 - 2026-12-16 · D · `repairs.save`: make `cost` optional (`number | null` = keep the old cost) · editing a repair's name now makes the owner type the cost again, because the screen never loads the old cost (T1) · Main: pending
