@@ -224,6 +224,7 @@
 - 2026-12-16 · D · package for reading `.xlsx` (e.g. SheetJS) · import takes CSV only today ("Excel: Save as CSV"); the owner's sheet is Excel · optional; Main: pending
 
 - 2026-12-16 · Main · decisions on D's two requests above: optional repair cost → done; `.xlsx` → `src/lib/xlsx.ts` `readXlsx` (Main adds `fflate`; D needs no package).
+- 2026-12-16 · C · **blocker, SQL:** on the test project every app write fails with "UPDATE requires a WHERE clause" (seen on New customer → `add_customer`). Cause: `private.touch()` (`supabase/functions.sql:47`) runs `update public.shop_events set at = now()` with no WHERE, which Supabase's safe-update guard refuses for API calls (the SQL tests don't hit it because they don't run through the API). Same pattern: `update private.cost_pin set fails = …` (lines 729, 734). Fix: add a WHERE (e.g. `where true`, or the row's key) and a test through the API. Also: `errorText` showed the raw Postgres text to the worker · Main: pending
 
 ## Notes between sessions
 <!-- Append: date · from → to · note. Binding once Main confirms. -->

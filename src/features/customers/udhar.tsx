@@ -16,9 +16,10 @@ export function UdharCard({ u }: { u: Udhar }) {
   const paid = u.amount - bal
   const [sheet, setSheet] = useState<UdharSheet | null>(null)
   const takePayment = async (amt: number, method: PayNow) => {
-    await api.udhar.pay(u.id, amt, method)
+    const { paymentId } = await api.udhar.pay(u.id, amt, method)
     setSheet(null)
-    toast(amt >= bal ? `${u.customerName} cleared · udhar closed` : `Got ${rupees(amt)} · ${rupees(bal - amt)} left`)
+    toast(amt >= bal ? `${u.customerName} cleared · udhar closed` : `Got ${rupees(amt)} · ${rupees(bal - amt)} left`,
+      () => { api.udhar.undoPayment(paymentId).catch((e) => toast(errorText(e))) })
   }
   const editAmount = async (next: number, reason: string) => {
     await api.udhar.editAmount(u.id, next, reason)
@@ -55,8 +56,8 @@ export function UdharCard({ u }: { u: Udhar }) {
             {[...u.edits].reverse().map((e, i) => (
               <Row key={i} title={<span className="num">{rupees(e.old)} → {rupees(e.new)}</span>} sub={`${e.reason} · ${e.by} · ${dateShort(e.ts)} ${time(e.ts)}`} right={<Pill tone="warn">−{rupees(e.old - e.new)}</Pill>} />
             ))}
-            {u.payments.map((p, i) => (
-              <Row key={i} title="Payment received" sub={`${dateShort(p.ts)} ${time(p.ts)} · ${p.method.toUpperCase()} · ${p.by}`} right={<Money v={p.amount} className="font-semibold text-ok" />} />
+            {u.payments.map((p) => (
+              <Row key={p.id} title="Payment received" sub={`${dateShort(p.ts)} ${time(p.ts)} · ${p.method.toUpperCase()} · ${p.by}`} right={<Money v={p.amount} className="font-semibold text-ok" />} />
             ))}
           </Card>
           <p className="mt-3 text-[13px] text-muted">An edit counts as a discount. The entry leaves the list at ₹0 and stays in history.</p>
