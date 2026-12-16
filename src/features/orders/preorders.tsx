@@ -31,12 +31,12 @@ function PreorderCard({ p }: { p: Preorder }) {
   }
   const markBought = async (cost: number) => {
     await api.preorders.markBought(p.id, cost)
-    toast('Marked bought · tell the customer')
+    toast('Marked bought · tell the customer', () => { api.preorders.undoBought(p.id).catch((e) => toast(errorText(e))) })
     setSheet(null)
   }
   const deliver = async (final: number, pay: Pay) => {
     await api.preorders.deliver(p.id, final, pay)
-    toast(`Delivered · collected ${rupees(final - p.advance)}`)
+    toast(`Delivered · collected ${rupees(final - p.advance)}`, () => { api.preorders.undoDeliver(p.id).catch((e) => toast(errorText(e))) })
     setSheet(null)
   }
   return (
