@@ -17,7 +17,7 @@
 | Main | 0 | done; handles contract change requests | c97cb4c | D's 2 requests; Stage 2 stage file |
 | A: Counter | 1 | done, merged | 3b4a74e | owner feedback → Stage 2 |
 | B: Owner insights | 1 | done, merged | d3d13eb | owner feedback → Stage 2 |
-| C: Customers & orders | 1 | done, merged | 39beedc | owner feedback → Stage 2 |
+| C: Customers & orders | 2 | Stage 2 done (test project checked) | bc44501 | Integrator: CHECKPOINT 2 merge |
 | D: Stock-in & operations | 1 | done, merged | 0f34f48 | owner feedback → Stage 2; Main on its requests |
 | Integrator (merges) | 1 | CHECKPOINT 1 merged | e6fe33c | user: milestone push + owner demo |
 
@@ -217,6 +217,16 @@
 ### 2026-12-16 · Main · test-accounts guard (Integrator's review)
 - `supabase/dev/test-accounts.sql` now **fails closed**: one transaction whose first statement refuses unless `private.test_project_marker` exists (created only by `supabase/dev/mark-test-project.sql`, run once on the test project) **and** no owner email is set. An owner-email check alone would fail open on a new real project before `setup-owner.sql`.
 - Tested on PGlite: no marker → refused, nothing written; marker + owner email → refused, nothing written; marker only → runs. The test project is now marked (still 0 rows).
+
+### 2026-12-16 · C · Stage 2 (C2: real database)
+- Undo toasts after Mark bought (`undoBought`), Delivered (`undoDeliver`) and Take payment (`undoPayment(paymentId)`); server refusals shown with `errorText`. Commit `bc44501`.
+- Flaky `preorders.test.tsx` fixed: after an Undo the card is replaced (open ↔ delivered list), and the test waited on the old one. It now re-finds the card each try and asserts on lasting screen/data state, not toasts (async timeout 4 s). 68/68 in 4 parallel full runs.
+- Test project (`localhost:5176`, worker aman → owner):
+  - ✅ worker sent away from `/o/customers`; `owner_customers` checks `private.owner_()`; worker RPCs (`list_preorders`, `udhar_json`, `search_customers`) carry no cost/min;
+  - ✅ customer → pre-order ₹5,000 / ₹1,000 → bought (₹3,500) → Undo → bought → delivered ₹4,800 on udhar → Undo → delivered again; payment ₹800 → Undo; udhar ₹3,800 → ₹3,700;
+  - ✅ owner Activity shows the udhar edit and each Undo; Ledger shows the ₹1,000 advance and ₹3,800 "Pre-order · udhar"; Analytics Pre-order ₹4,800, profit ₹1,300; owner Customers shows Udhar ₹3,700.
+- Found on the way: `private.touch()` UPDATE without WHERE broke every write (fixed by Main on the server).
+- Tests: `npx vitest run src/features/customers src/features/orders` → 13 passed; `npx tsc -b` clean.
 
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
