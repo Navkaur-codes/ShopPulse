@@ -14,12 +14,14 @@ export default function Login() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [sentTo, setSentTo] = useState('')
+  const [sendErr, setSendErr] = useState('')
 
   const submit = async () => {
     setBusy(true); setErr('')
     try {
       const s = await api.auth.signIn(name, pw)
-      if (s.role === 'owner' && !s.verified) setSentTo((await api.auth.sendCode('login')).sentTo)
+      // The owner is signed in even if the code can't be sent; the code screen shows why and offers a new code.
+      if (s.role === 'owner' && !s.verified) await api.auth.sendCode('login').then((r) => setSentTo(r.sentTo), (e: unknown) => setSendErr(errorText(e)))
       setSession(s)
     } catch (e) { setErr(errorText(e)) } finally { setBusy(false) }
   }
@@ -31,7 +33,7 @@ export default function Login() {
         <div className="flex justify-end">
           <IconBtn label={dark ? 'Light mode' : 'Dark mode'} onClick={toggleDark}>{dark ? <Sun size={20} /> : <Moon size={20} />}</IconBtn>
         </div>
-        {needsCode ? <CodeStep sentTo={sentTo} /> : (
+        {needsCode ? <CodeStep sentTo={sentTo} sendError={sendErr} /> : (
           <>
             <h1 className="mt-10 text-[28px] font-semibold tracking-tight">ShelfLekha</h1>
             <p className="mt-1 text-muted">Log in with your name and password.</p>
@@ -48,10 +50,10 @@ export default function Login() {
   )
 }
 
-function CodeStep({ sentTo }: { sentTo: string }) {
+function CodeStep({ sentTo, sendError }: { sentTo: string; sendError: string }) {
   const { setSession, signOut, toast } = useApp()
   const [parts, setParts] = useState(['', '', ''])
-  const [err, setErr] = useState('')
+  const [err, setErr] = useState(sendError)
   const [busy, setBusy] = useState(false)
   const refs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)]
 

@@ -1,5 +1,6 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { AppError } from '../contracts'
 import { api } from '../ports'
 import App from './App'
 
@@ -28,4 +29,13 @@ it('the owner must enter the email code before the owner tabs open', async () =>
   fireEvent.click(screen.getByRole('button', { name: 'Verify and log in' }))
   expect(await screen.findAllByText('Analytics')).toBeTruthy()
   expect(window.location.pathname).toBe('/o/analytics')
+})
+
+it('if the code email fails, the owner still gets the code screen with a plain message', async () => {
+  window.history.pushState({}, '', '/')
+  const send = vi.spyOn(api.auth, 'sendCode').mockRejectedValueOnce(new AppError("Couldn't send the code. Try again in a minute."))
+  await logIn('owner')
+  expect(await screen.findByText('Check your email')).toBeTruthy()
+  expect(screen.getByText("Couldn't send the code. Try again in a minute.")).toBeTruthy()
+  send.mockRestore()
 })

@@ -218,6 +218,11 @@
 - `supabase/dev/test-accounts.sql` now **fails closed**: one transaction whose first statement refuses unless `private.test_project_marker` exists (created only by `supabase/dev/mark-test-project.sql`, run once on the test project) **and** no owner email is set. An owner-email check alone would fail open on a new real project before `setup-owner.sql`.
 - Tested on PGlite: no marker → refused, nothing written; marker + owner email → refused, nothing written; marker only → runs. The test project is now marked (still 0 rows).
 
+### 2026-12-16 · Main · owner test logins verified + code-send fallback
+- `supabase/dev/test-accounts.sql` re-run on the test project → 5 owner browsers verified (D on :5175, plus B and C sessions).
+- Fix (`src/app/Login.tsx`, `src/ports/supabase/index.ts`): if sending the code fails (send-code isn't deployed until go-live), the owner no longer stays on the name/password form with "Something went wrong". He goes on to the code screen, which says "Couldn't send the code. Try again in a minute." Refusals from the function itself (e.g. "Wait a minute…") still show as they are. Test added in `src/app/App.test.tsx`.
+- Reload after verification: `auth.current()` → the saved Supabase session → `me().verified` → owner tabs. Refreshes keep the same session id.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 - 2026-12-16 · D · `repairs.save`: make `cost` optional (`number | null` = keep the old cost) · editing a repair's name now makes the owner type the cost again, because the screen never loads the old cost (T1) · Main: pending

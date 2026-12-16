@@ -16,11 +16,12 @@ export function createSupabasePorts(url: string, anonKey: string): Ports {
     if (data && typeof data === 'object' && 'error' in data) throw new AppError(String((data as { error: unknown }).error))
     return data as T
   }
-  const invoke = async <T,>(fn: string, body: Record<string, unknown>): Promise<T> => {
+  /** `fallback`: the message when the function can't be reached (a refusal from the function is shown as it is). */
+  const invoke = async <T,>(fn: string, body: Record<string, unknown>, fallback = 'Something went wrong. Try again.'): Promise<T> => {
     const { data, error } = await sb.functions.invoke(fn, { body })
     if (error) {
       const msg = error instanceof FunctionsHttpError ? ((await error.context.json().catch(() => null)) as { error?: string } | null)?.error : null
-      throw new AppError(msg ?? 'Something went wrong. Try again.')
+      throw new AppError(msg ?? fallback)
     }
     return data as T
   }
@@ -40,7 +41,7 @@ export function createSupabasePorts(url: string, anonKey: string): Ports {
       },
       async signOut() { await sb.auth.signOut({ scope: 'local' }) },
       async signOutEverywhere() { await call('log_logout_all'); await sb.auth.signOut({ scope: 'global' }) },
-      sendCode: (purpose) => invoke('send-code', { purpose }),
+      sendCode: (purpose) => invoke('send-code', { purpose }, "Couldn't send the code. Try again in a minute."),
       verifyLogin: (code) => call('verify_login_code', { p_code: code }),
     },
     catalog: {
