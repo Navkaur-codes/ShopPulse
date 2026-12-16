@@ -245,8 +245,27 @@
 - Test data left on the test project: Aman's on-spot ₹300 bill and the `OA` + `F1` ₹1,550 bill.
 - Tests: `npx vitest run src/features/worker` → 6 passed; `npx tsc -b` clean.
 
+### 2026-12-16 · Session B · Stage 2 (read-only check on the test project)
+- Owner browser (localhost:5174) verified and all owner screens load on the empty test project with no code changes: Analytics Day/Month/Year (₹0 tiles, Year = 12 bars, "Nothing sold on this day", "No repairs in this period"), Workers (Aman, Ravi, 0 bills; profile "No sales in this period"), Ledger ("Nothing in the last 7 days"), Cost PIN ("on", 4-digit), Activity (logins listed), Devices.
+- On hold until Main's `touch()` fix is live: the two-phone test and the wrong-PIN / lock test (writes fail with "UPDATE requires a WHERE clause").
+- Notes for Main: device names show the raw user-agent (`private.device()`), so Devices/Activity rows read "Mozilla/5.0 (Windows NT…"; a short "Chrome on Windows" would read better. `StatTile` shows a green "▲ 0%" when both values are 0.
+
+### 2026-12-16 · Session B · Stage 2 (worker refused owner calls)
+- Signed in as aman on the test project (127.0.0.1:5174): `owner.period`, `workers.list`, `audit.list`, `devices.list`, `cost.pinLength`, `customers.list`, `cost.reveal` all refused with "Only the owner can do this".
+
+### 2026-12-16 · Session B · Stage 2 done (owner insights on the test project)
+- Test data added through the owner screens: item "Test armor cover" with code **OA** (price ₹650, cost ₹500, min ₹550, qty 10) and repair code **F1** "Folder change (test)" (cost ₹300).
+- **Two-phone test passed** (owner at localhost:5174, worker aman at 127.0.0.1:5174, separate logins): aman billed OA ₹650 cash → the open owner Analytics (Day) went ₹6,650 → ₹7,300 sales, ₹2,200 → ₹2,350 profit, 3 → 4 bills, and Aman's open profile (Today) moved the same, both without a reload (Realtime via `live.subscribe`). Bills from other sessions also appeared live.
+- Ledger live: a worker expense (₹10, "Tea (Stage 2 test)") appeared with "· Aman" without a reload; a delivered pre-order shows "balance after advance" and its advance on its own line.
+- Worker refused every owner call in plain words ("Only the owner can do this"); the worker's items / repairs / my day responses contain no cost, min or profit fields.
+- Cost PIN: wrong PIN refused ("Wrong PIN · N tries left"), the 5th locks it ("Locked for 5 minutes"), the right PIN is refused while locked, and all 5 tries are logged red in Activity → PIN.
+- Not testable before go-live (no email codes): Add worker, Set/Change/Forgot PIN.
+- No code changes were needed in `src/features/owner`. Tests: `npx vitest run src/features/owner` → 11 passed; `npx tsc -b` clean.
+- Note for Main (minor): server text "1 tries left" → "1 try left".
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
+- 2026-12-16 · Session B · **Blocking, all writes on the test project:** `private.touch()` (`supabase/functions.sql:46`) runs `update public.shop_events set at = now()` with no WHERE, and Supabase's safe-update guard refuses it ("UPDATE requires a WHERE clause"). Seen on owner Add item; every checked function that calls `touch()` (record_bill, restock, …) fails the same way. Suggested fix (Main): add `where true` (or the row's key) and re-apply to the test project. · Main's decision: —
 - 2026-12-16 · D · `repairs.save`: make `cost` optional (`number | null` = keep the old cost) · editing a repair's name now makes the owner type the cost again, because the screen never loads the old cost (T1) · Main: pending
 - 2026-12-16 · D · package for reading `.xlsx` (e.g. SheetJS) · import takes CSV only today ("Excel: Save as CSV"); the owner's sheet is Excel · optional; Main: pending
 
