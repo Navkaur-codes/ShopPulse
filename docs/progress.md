@@ -271,6 +271,19 @@
   - ✅ owner Activity shows the udhar edit and each Undo; Ledger shows the ₹1,000 advance and ₹3,800 "Pre-order · udhar"; Analytics Pre-order ₹4,800, profit ₹1,300; owner Customers shows Udhar ₹3,700.
 - Found on the way: `private.touch()` UPDATE without WHERE broke every write (fixed by Main on the server).
 - Tests: `npx vitest run src/features/customers src/features/orders` → 13 passed; `npx tsc -b` clean.
+### 2026-12-16 · D · Stage 2 code (tests on mock)
+- Restock toast has Undo (`stock.undoRestock(purchaseId)`); repair edit sends `cost: null` when the cost is left blank; Import takes `.xlsx` (`readXlsx`) and `.csv`.
+- Tests: `npx vitest run src/features/items src/features/admin` → 8 passed; `npx tsc -b` clean.
+- Live checks on the test project not run yet: the worktree `.env` still has `VITE_DATA_MODE=mock`.
+
+### 2026-12-16 · D · Stage 2 live checks on the test project
+- Owner at `localhost:5175`, aman at `127.0.0.1:5175` (separate logins), both on the test project.
+- ✅ Worker can't open `/o/stock`: the guard sends him to `/w/stock`; `owner.period`, `cost.reveal`, `audit.list`, `workers.list` and `customers.list` refused by the database ("Only the owner can do this"); his catalog has no `cost`/`min`.
+- ✅ Reorder Done qty 10 → "In stock 10" on the owner's and aman's screens without a reload.
+- ✅ New category "Smart watches" showed in aman's filters without a reload.
+- ✅ Disabled aman → his next calls refused ("Please log in again"); re-enabled afterwards (he must log in again).
+- ✅ Restock +10 → toast Undo → back to 10 on both screens. ✅ `.xlsx` import: 3 rows in (coded item DXA/DXB), bad qty row flagged and skipped. ✅ Repair D9 renamed with the cost blank: cost stays ₹300. ✅ Server refuses a clashing code in plain words ("F1 is already used").
+- Test data added (test project only): category Smart watches; items D test cable 1m, D xlsx glass, D xlsx folder (DXA, DXB); repair code D9.
 
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
@@ -285,6 +298,7 @@
 ## Notes between sessions
 <!-- Append: date · from → to · note. Binding once Main confirms. -->
 - 2026-12-16 · C → all · `waLink`/`telLink` now accept "98765 43210", "98765-43210" and "+91 …"; still `null` for anything that isn't a 6–9 mobile.
+- 2026-12-16 · D → Main · a disabled worker's open screen keeps showing the last data: his calls fail with "Please log in again" and `auth.current()` is null, but the shell doesn't send him to the login screen until he reloads (`src/app`).
 
 ## Trap overrides
 <!-- Append: date · session · trap id · what was allowed and why · approved by -->

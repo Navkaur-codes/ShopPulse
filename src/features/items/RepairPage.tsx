@@ -54,15 +54,15 @@ function RepairCodeSheet({ code, onClose }: { code?: RepairCode; onClose: () => 
   const repairs = useData(() => api.catalog.repairs())
   const [c, setC] = useState(code?.code ?? '')
   const [name, setName] = useState(code?.name ?? '')
-  // The old cost is never loaded into the page (only ⓘ + PIN shows it), so an edit asks for it again.
+  // The old cost is never loaded into the page (only ⓘ + PIN shows it); a blank cost on an edit keeps it.
   const [cost, setCost] = useState('')
   const [err, setErr] = useState('')
   const taken = !!items.data && !!repairs.data && codeTaken(items.data, repairs.data, c, code?.code)
-  const ok = c.length >= 2 && !taken && name.trim() && cost !== ''
+  const ok = c.length >= 2 && !taken && name.trim() && (code || cost !== '')
 
   const save = async () => {
     try {
-      await api.repairs.save({ code: c, name: name.trim(), cost: Number(cost) }, code?.code)
+      await api.repairs.save({ code: c, name: name.trim(), cost: cost === '' ? null : Number(cost) }, code?.code)
       toast(`Repair code ${code ? 'saved' : 'added'} · ${c}`)
       onClose()
     } catch (e) { setErr(errorText(e)) }
@@ -83,7 +83,7 @@ function RepairCodeSheet({ code, onClose }: { code?: RepairCode; onClose: () => 
           <input className="inp num uppercase tracking-widest" value={c} maxLength={4} autoFocus={!code} onChange={(e) => setC(cleanCode(e.target.value))} />
         </Field>
         <Field label="Repair"><input className="inp" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Folder change · A35 (copy)" /></Field>
-        <Field label="Cost price" hint={code ? 'owner only · type it again' : 'owner only'} error={err}><MoneyInput value={cost} onChange={setCost} /></Field>
+        <Field label="Cost price" hint="owner only" error={err}><MoneyInput value={cost} onChange={setCost} placeholder={code ? 'Leave blank to keep the old cost' : undefined} /></Field>
         <p className="text-[13px] text-muted">Workers see the code and name only. They type the repair charge when they bill it.</p>
       </div>
     </Sheet>

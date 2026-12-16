@@ -55,8 +55,8 @@ export function RestockSheet({ item, onClose }: { item: Item; onClose: () => voi
   const save = async () => {
     const n = Number(qty)
     try {
-      await api.stock.restock(item.id, code, n, cost ? Number(cost) : null)
-      toast(`Restocked · ${item.name} now ${item.qty + n}`)
+      const { purchaseId } = await api.stock.restock(item.id, code, n, cost ? Number(cost) : null)
+      toast(`Restocked · ${item.name} now ${item.qty + n}`, () => { api.stock.undoRestock(purchaseId).catch((e) => toast(errorText(e))) })
       onClose()
     } catch (e) { setErr(errorText(e)) }
   }
