@@ -232,12 +232,26 @@
 - Owner browsers verified on the test project: 5.
 - Tests: `npx vitest run` → 71 passed; `npx tsc -b` clean; build OK.
 
+### 2026-12-16 · A (Counter) · Stage 2 on the test project
+- Logged in as `aman` (supabase mode). Found the WHERE-less UPDATE blocker (see Contract change requests); Main fixed it on the server.
+- After the fix:
+  - `OA` ₹650 + `F1` ₹900 saved through `record_bill` (₹1,550, `OA` 10 → 9);
+  - an on-spot bill saved, and an Undo bill through `void_bill` (204), removed from My Day;
+  - screens reloaded on their own after each write (`live.subscribe`).
+- Server refusals arrive in plain words: "Only 9 of OA left", "Pick a customer for udhar", "Only the owner can do this" (worker calling `owner.period`). The Bill screen shows them through `errorText`.
+- Responses checked (`list_items`, `list_repairs`, `record_bill`, `void_bill`, `my_day`, `get_settings`): none carries `cost`, `min` or `profit`, not even the on-spot CP.
+- Code: only "1 item" vs "items" on My Day. No other worker change was needed for Stage 2.
+- Not checked here: the owner's Analytics showing the bill within seconds (needs an owner browser; CHECKPOINT 2 two-phone test).
+- Test data left on the test project: Aman's on-spot ₹300 bill and the `OA` + `F1` ₹1,550 bill.
+- Tests: `npx vitest run src/features/worker` → 6 passed; `npx tsc -b` clean.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 - 2026-12-16 · D · `repairs.save`: make `cost` optional (`number | null` = keep the old cost) · editing a repair's name now makes the owner type the cost again, because the screen never loads the old cost (T1) · Main: pending
 - 2026-12-16 · D · package for reading `.xlsx` (e.g. SheetJS) · import takes CSV only today ("Excel: Save as CSV"); the owner's sheet is Excel · optional; Main: pending
 
 - 2026-12-16 · Main · decisions on D's two requests above: optional repair cost → done; `.xlsx` → `src/lib/xlsx.ts` `readXlsx` (Main adds `fflate`; D needs no package).
+- 2026-12-16 · A · **Blocker, SQL (`supabase/functions.sql`)**: on the test project every `record_bill` fails with `21000 UPDATE requires a WHERE clause` (Supabase's `safeupdate` refuses UPDATEs without WHERE for API requests; psql runs of `security.sql` don't load it, so the tests passed). Cause: `private.touch()` line 47 `update public.shop_events set at = now()`. That function runs after every write, so every checked write is probably refused, not just bills. The same pattern is in `reveal_cost` (lines 729 and 734, `update private.cost_pin …`) and `save_settings` (line 984, `update public.settings …`). Fix: add `where id` / `where true` (or the key column) to each, then re-run on the test project. Nothing was written (the 400 rolled back the bill). · Main's decision: _pending_
 
 ## Notes between sessions
 <!-- Append: date · from → to · note. Binding once Main confirms. -->
