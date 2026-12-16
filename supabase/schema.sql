@@ -111,6 +111,8 @@ create table public.preorders (
   created_at timestamptz not null default now(),
   sale_id uuid references public.sales (id),
   deleted_at timestamptz,
+  bought_by uuid references public.profiles (id),
+  bought_at timestamptz,
   check (advance <= total)
 );
 
@@ -237,8 +239,10 @@ create table private.purchases (
   code text,
   qty int not null check (qty > 0),
   cost int check (cost >= 0),
+  old_cost int check (old_cost >= 0),  -- the cost this restock replaced (null = unchanged), for Undo
   by uuid not null references public.profiles (id),
-  ts timestamptz not null default now()
+  ts timestamptz not null default now(),
+  undone_at timestamptz
 );
 
 create table private.owner_email (

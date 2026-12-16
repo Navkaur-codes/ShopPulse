@@ -63,6 +63,7 @@ Need a change? Contract change request in `docs/progress.md`.
 
 ## Stage 2: Real database
 - Switch to Supabase.
+- **Add Undo** (user's decision): the toast after **Mark bought** → `preorders.undoBought`, after **Delivered** → `preorders.undoDeliver`, after **Take payment** → `udhar.undoPayment(paymentId)` (`udhar.pay` now returns `{ paymentId }`). Server rule: the same worker within 10 minutes, or the owner; show its refusal with `errorText`.
 - **Done when:**
   - a worker can't load the owner customer list (guard + server denial);
   - an udhar edit appears in Activity;

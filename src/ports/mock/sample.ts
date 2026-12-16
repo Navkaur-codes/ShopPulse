@@ -13,18 +13,21 @@ export interface DbSale { id: string; ts: string; workerId: string; customerId: 
 export interface DbPreorder {
   id: string; customerId: string; item: string; model: string; total: number; advance: number; cost: number | null
   status: 'advance' | 'bought' | 'delivered'; createdAt: string; due: string; byId: string; edits: PriceEdit[]; deletedAt: string | null; saleId: string | null
+  boughtById: string | null; boughtAt: string | null
 }
 export interface DbUdhar {
   id: string; customerId: string; amount: number; original: number; note: string; byId: string; createdAt: string
-  payments: { amount: number; method: PayNow; by: string; ts: string }[]; edits: PriceEdit[]; saleId: string | null
+  payments: { id: string; amount: number; method: PayNow; byId: string; ts: string }[]; edits: PriceEdit[]; saleId: string | null
 }
 export interface DbReorder { id: string; itemId: string | null; text: string; qty: number; byId: string; ts: string; status: 'pending' | 'done' | 'deleted' }
 export interface DbExpense { id: string; ts: string; label: string; amount: number; byId: string }
+/** A restock; `oldCost` is the cost it replaced (null = cost unchanged). */
+export interface DbPurchase { id: string; itemId: string; code: string | null; qty: number; oldCost: number | null; byId: string; ts: string; undone: boolean }
 
 export interface Db {
   users: DbUser[]; categories: Category[]; phoneModels: string[]; items: DbItem[]; repairs: DbRepair[]
   customers: DbCustomer[]; sales: DbSale[]; preorders: DbPreorder[]; udhar: DbUdhar[]; reorders: DbReorder[]
-  expenses: DbExpense[]; lists: CustomerList[]; audit: AuditEntry[]; devices: (Device & { userId: string })[]
+  expenses: DbExpense[]; purchases: DbPurchase[]; lists: CustomerList[]; audit: AuditEntry[]; devices: (Device & { userId: string })[]
   templates: Template[]; settings: Settings; pin: string
 }
 
@@ -204,6 +207,7 @@ export function generate(now = new Date()): Db {
   const iso = (d: number, h: number, m = 0) => { const t = addDays(startToday, d); t.setHours(h, m); return (t > now ? new Date(now.getTime() - (h * 60 + m) * 1000) : t).toISOString() }
   const pre = (i: number, item: string, model: string, total: number, advance: number, status: DbPreorder['status'], daysAgo: number, cost: number | null = null): DbPreorder => ({
     id: `p${i}`, customerId: customers[i * 3].id, item, model, total, advance, cost, status, deletedAt: null, saleId: null,
+    boughtById: status === 'advance' ? null : workerIds[i % 2], boughtAt: status === 'advance' ? null : addDays(now, 1 - daysAgo).toISOString(),
     createdAt: addDays(now, -daysAgo).toISOString(), due: addDays(now, 3 - daysAgo).toISOString(), byId: workerIds[i % 2], edits: [],
   })
   const preorders = [
@@ -222,7 +226,7 @@ export function generate(now = new Date()): Db {
 
   const ud = (i: number, cust: number, amount: number, daysAgo: number, note: string, paid: number[] = []): DbUdhar => ({
     id: `ud${i}`, customerId: customers[cust].id, amount, original: amount, createdAt: addDays(now, -daysAgo).toISOString(), byId: workerIds[i % 2], note, saleId: null,
-    payments: paid.map((amt, k) => ({ amount: amt, method: 'cash', ts: addDays(now, -daysAgo + k + 1).toISOString(), by: 'Aman' })), edits: [],
+    payments: paid.map((amt, k) => ({ id: `py${i}-${k}`, amount: amt, method: 'cash', ts: addDays(now, -daysAgo + k + 1).toISOString(), byId: 'u-aman' })), edits: [],
   })
   const udhar = [
     ud(1, 1, 5000, 9, 'Redmi Note 12 folder + glass', [1000]), ud(2, 4, 1200, 3, 'Neckband'), ud(3, 7, 650, 15, 'Cover + glass', [200]),
@@ -252,6 +256,7 @@ export function generate(now = new Date()): Db {
   return {
     users, categories: CATEGORIES, phoneModels: MODELS, items, repairs: REPAIRS.map(([c, name, cost]) => ({ code: c, name, cost, deleted: false })),
     customers, sales, preorders, udhar, reorders, expenses,
+    purchases: [],
     lists: [{ id: 'l1', name: 'Cover buyers', memberIds: customers.slice(0, 6).map((c) => c.id) }],
     audit,
     devices: [

@@ -193,10 +193,37 @@
 - `.xlsx` import → **yes** (D's request below).
 - For Main: these need contract changes (4 undo functions + ports + mock; `repairs.save` optional cost; an `.xlsx` package) before the Stage 2 file is written.
 
+### 2026-12-16 · Main · Stage 2 contract changes
+- Done:
+  - **Undo** (user's decision): `undo_preorder_bought`, `undo_preorder_deliver`, `undo_udhar_payment`, `undo_restock`.
+    - Rule: the same user within 10 minutes, or the verified owner (`private.may_undo`); restock undo is owner-only and refused once that stock is sold.
+    - All four write to the audit log. Delivery undo voids the sale, removes its udhar and puts back a price bargained at delivery.
+    - New columns: `preorders.bought_by/bought_at`, `private.purchases.old_cost/undone_at`. `pay_udhar` and `restock` now return the new id.
+  - `save_repair_code` / `repairs.save`: cost optional when editing (null = keep).
+  - `.xlsx`: `src/lib/xlsx.ts` `readXlsx` with `fflate` 0.8.3, pinned, sync unzip only. `read-excel-file` and `xlsx` were rejected: the first starts blob: web workers the CSP blocks, the second has known vulnerabilities.
+  - Contracts, mock and supabase ports updated; feature code is unchanged (it only awaits these calls).
+  - SQL is re-runnable (`drop function if exists` for the two changed return types, `create or replace trigger`, guarded policy and publication); `supabase/migrations/2026-12-16-stage2-undo.sql` for databases made from the Stage 0 schema.
+  - `supabase/dev/test-accounts.sql` (TEST PROJECT ONLY): links test logins, sets PIN 1234, verifies the owner's test browsers, standing in for email codes until go-live.
+  - `vite.config.ts`: Vitest pinned to mock mode, so a worktree's supabase `.env` can't send unit tests to the database.
+  - `claude-progressive.md` rewritten for Stage 2; C and D context files list their Stage 2 additions.
+- Tests:
+  - `npx vitest run` → 66 passed, also with `VITE_DATA_MODE=supabase` set;
+  - `npx tsc -b` clean; `npm run build` OK; `npm audit` → 0;
+  - SQL on PGlite: schema → functions → policies → functions + policies again → security.sql pass, with injected failures caught;
+  - **test project**: migration → functions → policies → security.sql → ALL SECURITY CHECKS PASSED, then 0 rows left.
+- Notes for others: `src/features/orders/preorders.test.tsx` (C) failed once in ~25 full parallel runs and passed 10/10 alone. It's timing under load (`findBy…` waits 1 s; a toast it reads disappears after a few seconds); for C to make robust.
+- Contract change requests from D: `repairs.save` optional cost → done; `.xlsx` → done with `readXlsx` (no new package for D).
+
+### 2026-12-16 · Main · test-accounts guard (Integrator's review)
+- `supabase/dev/test-accounts.sql` now **fails closed**: one transaction whose first statement refuses unless `private.test_project_marker` exists (created only by `supabase/dev/mark-test-project.sql`, run once on the test project) **and** no owner email is set. An owner-email check alone would fail open on a new real project before `setup-owner.sql`.
+- Tested on PGlite: no marker → refused, nothing written; marker + owner email → refused, nothing written; marker only → runs. The test project is now marked (still 0 rows).
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 - 2026-12-16 · D · `repairs.save`: make `cost` optional (`number | null` = keep the old cost) · editing a repair's name now makes the owner type the cost again, because the screen never loads the old cost (T1) · Main: pending
 - 2026-12-16 · D · package for reading `.xlsx` (e.g. SheetJS) · import takes CSV only today ("Excel: Save as CSV"); the owner's sheet is Excel · optional; Main: pending
+
+- 2026-12-16 · Main · decisions on D's two requests above: optional repair cost → done; `.xlsx` → `src/lib/xlsx.ts` `readXlsx` (Main adds `fflate`; D needs no package).
 
 ## Notes between sessions
 <!-- Append: date · from → to · note. Binding once Main confirms. -->

@@ -47,6 +47,13 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
     return u
   }
   const checkCode = (code: string) => (code.toUpperCase().replace(/[^A-Z0-9]/g, '') === MOCK_CODE ? undefined : fail('That code is not right. Check the email and try again.'))
+  /** Undo rule: the owner (verified), or the same user within 10 minutes. */
+  const mayUndo = (byId: string | null, at: string | null) => {
+    const u = me()
+    if (u.role === 'owner') return owner()
+    if (byId !== u.id || !at || now().getTime() - new Date(at).getTime() > UNDO_MS) fail('Only the owner can undo this now')
+    return u
+  }
   const audit = (what: string, kind: AuditKind, bad = false) => db.audit.push({ id: id('a'), ts: ts(), who: me().name, what, kind, bad })
 
   // ---------- projections (what the database would return) ----------
@@ -73,7 +80,7 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
   const udharOut = (u: Db['udhar'][number]): Udhar => {
     const c = cust(u.customerId)
     return { id: u.id, customerId: c.id, customerName: c.name, customerPhone: c.phone, amount: u.amount, original: u.original, note: u.note,
-      by: userName(u.byId), createdAt: u.createdAt, payments: copy(u.payments), edits: copy(u.edits) }
+      by: userName(u.byId), createdAt: u.createdAt, payments: u.payments.map((p) => ({ id: p.id, amount: p.amount, method: p.method, by: userName(p.byId), ts: p.ts })), edits: copy(u.edits) }
   }
   const find = <T extends { id: string }>(list: T[], key: string, what: string) => list.find((x) => x.id === key) ?? fail(`${what} not found`)
   const allItems = (): Item[] => db.items.map(itemOut)
@@ -246,17 +253,27 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
         const total = whole(input.total, 'Total price', 1), advance = whole(input.advance, 'Advance')
         if (advance > total) fail('The advance is more than the price')
         const p = { id: id('p'), customerId: input.customerId, item: text(input.item, 'Item'), model: input.model.trim() || 'Any', total, advance, cost: null,
-          status: 'advance' as const, createdAt: ts(), due: new Date(now().getTime() + 3 * 864e5).toISOString(), byId: u.id, edits: [], deletedAt: null, saleId: null }
+          status: 'advance' as const, createdAt: ts(), due: new Date(now().getTime() + 3 * 864e5).toISOString(), byId: u.id, edits: [], deletedAt: null, saleId: null, boughtById: null, boughtAt: null }
         db.preorders.push(p)
         changed()
         return preorderOut(p)
       },
       async markBought(pid, cost) {
-        me()
+        const u = me()
         const p = find(db.preorders, pid, 'Pre-order')
         if (p.deletedAt || p.status !== 'advance') fail('This pre-order is not waiting to be bought')
         p.cost = whole(cost, 'Cost price')
         p.status = 'bought'
+        p.boughtById = u.id
+        p.boughtAt = ts()
+        changed()
+      },
+      async undoBought(pid) {
+        const p = find(db.preorders, pid, 'Pre-order')
+        if (p.deletedAt || p.status !== 'bought') fail('This pre-order is not marked bought')
+        mayUndo(p.boughtById, p.boughtAt)
+        Object.assign(p, { status: 'advance', cost: null, boughtById: null, boughtAt: null })
+        audit(`Undid mark bought · ${p.item}`, 'edit')
         changed()
       },
       async deliver(pid, finalPrice, pay) {
@@ -279,6 +296,21 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
         db.sales.push(sale)
         p.status = 'delivered'
         p.saleId = sale.id
+        changed()
+      },
+      async undoDeliver(pid) {
+        const p = find(db.preorders, pid, 'Pre-order')
+        if (p.status !== 'delivered' || !p.saleId) fail('This pre-order is not delivered')
+        const s = find(db.sales, p.saleId!, 'Bill')
+        mayUndo(s.workerId, s.ts)
+        const ud = db.udhar.find((x) => x.saleId === s.id)
+        if (ud && (ud.payments.length || ud.edits.length)) fail('Part of its udhar is already paid or changed. Ask the owner.')
+        db.udhar = db.udhar.filter((x) => x !== ud)
+        s.voidedAt = ts()
+        const bargain = p.edits[0]?.reason === 'Bargain at delivery' && p.edits[0].ts === s.ts ? p.edits.shift() : undefined
+        if (bargain) p.total = bargain.old
+        Object.assign(p, { status: 'bought', saleId: null })
+        audit(`Undid delivery · ${p.item}`, 'edit')
         changed()
       },
       async editPrice(pid, newTotal, reason) {
@@ -314,7 +346,17 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
         const d = find(db.udhar, uid, 'Udhar')
         const n = whole(amount, 'Amount', 1)
         if (n > udharBalance(d)) fail('More than the balance')
-        d.payments.push({ amount: n, method, by: u.name, ts: ts() })
+        const paymentId = id('py')
+        d.payments.push({ id: paymentId, amount: n, method, byId: u.id, ts: ts() })
+        changed()
+        return { paymentId }
+      },
+      async undoPayment(paymentId) {
+        const d = db.udhar.find((x) => x.payments.some((p) => p.id === paymentId)) ?? fail('Payment not found')
+        const p = d.payments.find((x) => x.id === paymentId)!
+        mayUndo(p.byId, p.ts)
+        d.payments = d.payments.filter((x) => x !== p)
+        audit(`Undid udhar payment ₹${p.amount} · ${cust(d.customerId).name}`, 'edit')
         changed()
       },
       async editAmount(uid, newBalance, reason) {
@@ -368,7 +410,7 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
         return {
           sales: live((s) => !s.voidedAt && inRange(s.ts)).map(ownerSaleOut),
           expenses: db.expenses.filter((e) => inRange(e.ts)).map((e) => ({ id: e.id, ts: e.ts, label: e.label, amount: e.amount, by: userName(e.byId) })),
-          udharPayments: db.udhar.flatMap((u) => u.payments.filter((p) => inRange(p.ts)).map((p) => ({ ts: p.ts, amount: p.amount, customerName: cust(u.customerId).name, by: p.by }))),
+          udharPayments: db.udhar.flatMap((u) => u.payments.filter((p) => inRange(p.ts)).map((p) => ({ ts: p.ts, amount: p.amount, customerName: cust(u.customerId).name, by: userName(p.byId) }))),
           advances: db.preorders.filter((p) => !p.deletedAt && p.advance > 0 && inRange(p.createdAt))
             .map((p) => ({ ts: p.createdAt, amount: p.advance, item: p.item, customerName: cust(p.customerId).name })),
         }
@@ -486,10 +528,29 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
         const c = it.codes.find((x) => x.code === code)
         if (it.codes.length && !c) fail('Pick a quality')
         const n = whole(qty, 'Qty', 1)
+        const before = c ? c.cost : it.cost
         it.qty += n
         if (c) c.qty = (c.qty ?? 0) + n
         if (cost != null) { const k = whole(cost, 'Cost'); if (c) c.cost = k; else it.cost = k }
+        const purchaseId = id('pu')
+        db.purchases.push({ id: purchaseId, itemId: it.id, code: c?.code ?? null, qty: n, oldCost: cost != null && cost !== before ? before : null, byId: me().id, ts: ts(), undone: false })
         audit(`Restocked ${it.name}${c ? ` (${c.code})` : ''} +${n}`, 'stock')
+        changed()
+        return { purchaseId }
+      },
+      async undoRestock(purchaseId) {
+        owner()
+        const pu = find(db.purchases, purchaseId, 'Restock')
+        if (pu.undone) fail('This restock was already undone')
+        if (now().getTime() - new Date(pu.ts).getTime() > UNDO_MS) fail('Too late to undo this restock')
+        const it = find(db.items, pu.itemId, 'Item')
+        const c = it.codes.find((x) => x.code === pu.code)
+        if (it.qty < pu.qty || (c && c.qty != null && c.qty < pu.qty)) fail('Some of this stock is already sold. Adjust it with a new restock instead.')
+        it.qty -= pu.qty
+        if (c && c.qty != null) c.qty -= pu.qty
+        if (pu.oldCost != null) { if (c) c.cost = pu.oldCost; else it.cost = pu.oldCost }
+        pu.undone = true
+        audit(`Undid restock ${it.name}${c ? ` (${c.code})` : ''} −${pu.qty}`, 'stock')
         changed()
       },
       async importItems(rows) {
@@ -522,8 +583,10 @@ export function createMockPorts(opts: { now?: () => Date; store?: Storage } = {}
         owner()
         const code = checkCodeFormat(input.code)
         if (used(code, original)) fail(`${code} is already used`)
-        const next = { code, name: text(input.name, 'Repair'), cost: whole(input.cost, 'Cost price'), deleted: false }
         const at = original ? db.repairs.findIndex((r) => r.code === original) : -1
+        if (original && at < 0) fail('Repair code not found')
+        if (input.cost == null && at < 0) fail('Enter the cost price')
+        const next = { code, name: text(input.name, 'Repair'), cost: input.cost == null ? db.repairs[at].cost : whole(input.cost, 'Cost price'), deleted: false }
         if (at >= 0) db.repairs[at] = next
         else db.repairs.push(next)
         audit(`${at >= 0 ? 'Edited' : 'Added'} repair code · ${code} ${next.name}`, 'stock')

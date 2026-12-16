@@ -146,16 +146,17 @@ $$;
 create or replace function private.udhar_json(u public.udhar) returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', u.id, 'customerId', c.id, 'customerName', c.name, 'customerPhone', c.phone, 'amount', u.amount,
     'original', u.original, 'note', u.note, 'by', w.name, 'createdAt', u.created_at,
-    'payments', coalesce((select jsonb_agg(jsonb_build_object('amount', p.amount, 'method', p.method, 'by', b.name, 'ts', p.ts) order by p.ts)
+    'payments', coalesce((select jsonb_agg(jsonb_build_object('id', p.id, 'amount', p.amount, 'method', p.method, 'by', b.name, 'ts', p.ts) order by p.ts)
                           from public.udhar_payments p join public.profiles b on b.id = p.by where p.udhar_id = u.id), '[]'),
     'edits', private.edits_json('udhar', u.id))
   from public.customers c, public.profiles w where c.id = u.customer_id and w.id = u.created_by
 $$;
 
--- Adds stock to an item (and to one quality); optionally a new cost. Owner checked by the caller.
-create or replace function private.restock_(p_user public.profiles, p_item uuid, p_code text, p_qty int, p_cost int) returns void
+-- Adds stock to an item (and to one quality); optionally a new cost. Owner checked by the caller. Returns the purchase id (for Undo).
+drop function if exists private.restock_(public.profiles, uuid, text, int, int);
+create function private.restock_(p_user public.profiles, p_item uuid, p_code text, p_qty int, p_cost int) returns uuid
 language plpgsql security definer set search_path = '' as $$
-declare it public.items; pc public.price_codes;
+declare it public.items; pc public.price_codes; v_before int; pid uuid;
 begin
   select * into it from public.items where id = p_item for update;
   if not found then raise exception 'Item not found'; end if;
@@ -168,11 +169,23 @@ begin
   if pc.code is not null then update public.price_codes set qty = coalesce(qty, 0) + p_qty where code = pc.code; end if;
   if p_cost is not null then
     perform private.check_int(p_cost, 'Cost');
-    if pc.code is not null then update private.price_code_costs set cost = p_cost where code = pc.code;
-    else update private.item_costs set cost = p_cost where item_id = it.id; end if;
+    if pc.code is not null then select cost into v_before from private.price_code_costs where code = pc.code; update private.price_code_costs set cost = p_cost where code = pc.code;
+    else select cost into v_before from private.item_costs where item_id = it.id; update private.item_costs set cost = p_cost where item_id = it.id; end if;
   end if;
-  insert into private.purchases (item_id, code, qty, cost, by) values (it.id, pc.code, p_qty, p_cost, p_user.id);
+  insert into private.purchases (item_id, code, qty, cost, old_cost, by)
+  values (it.id, pc.code, p_qty, p_cost, case when v_before is distinct from p_cost then v_before end, p_user.id) returning id into pid;
   perform private.audit(p_user, format('Restocked %s%s +%s', it.name, coalesce(' (' || pc.code || ')', ''), p_qty), 'stock');
+  return pid;
+end $$;
+
+-- Undo rule: the owner (on a verified device), or the same user within 10 minutes.
+create or replace function private.may_undo(p_by uuid, p_at timestamptz) returns public.profiles
+language plpgsql security definer set search_path = '' as $$
+declare u public.profiles := private.user_();
+begin
+  if u.role = 'owner' then return private.owner_(); end if;
+  if p_by is distinct from u.id or p_at is null or p_at < now() - interval '10 minutes' then raise exception 'Only the owner can undo this now'; end if;
+  return u;
 end $$;
 
 -- ================================================================ session & login
@@ -472,7 +485,7 @@ begin
   if not found or p.status <> 'advance' then raise exception 'This pre-order is not waiting to be bought'; end if;
   perform private.check_int(p_cost, 'Cost price');
   insert into private.preorder_costs (preorder_id, cost) values (p.id, p_cost) on conflict (preorder_id) do update set cost = excluded.cost;
-  update public.preorders set status = 'bought' where id = p.id;
+  update public.preorders set status = 'bought', bought_by = u.id, bought_at = now() where id = p.id;
   perform private.touch();
 end $$;
 
@@ -560,17 +573,19 @@ begin
   return coalesce((select jsonb_agg(private.udhar_json(u) order by u.created_at desc) from public.udhar u where private.udhar_balance(u.id) > 0), '[]');
 end $$;
 
-create or replace function public.pay_udhar(p_id uuid, p_amount int, p_method text) returns void
+drop function if exists public.pay_udhar(uuid, int, text);
+create function public.pay_udhar(p_id uuid, p_amount int, p_method text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
-declare u public.profiles := private.user_();
+declare u public.profiles := private.user_(); pid uuid;
 begin
   perform 1 from public.udhar where id = p_id for update;
   if not found then raise exception 'Udhar not found'; end if;
   perform private.check_int(p_amount, 'Amount', 1);
   if p_amount > private.udhar_balance(p_id) then raise exception 'More than the balance'; end if;
   if p_method is null or p_method not in ('cash', 'upi') then raise exception 'Pick cash or UPI'; end if;
-  insert into public.udhar_payments (udhar_id, amount, method, by) values (p_id, p_amount, p_method, u.id);
+  insert into public.udhar_payments (udhar_id, amount, method, by) values (p_id, p_amount, p_method, u.id) returning id into pid;
   perform private.touch();
+  return jsonb_build_object('paymentId', pid);
 end $$;
 
 -- ================================================================ reorders & expenses
@@ -845,11 +860,13 @@ begin
   perform private.touch();
 end $$;
 
-create or replace function public.restock(p_item uuid, p_code text, p_qty int, p_cost int) returns void
+drop function if exists public.restock(uuid, text, int, int);
+create function public.restock(p_item uuid, p_code text, p_qty int, p_cost int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
+declare pid uuid := private.restock_(private.owner_(), p_item, p_code, p_qty, p_cost);
 begin
-  perform private.restock_(private.owner_(), p_item, p_code, p_qty, p_cost);
   perform private.touch();
+  return jsonb_build_object('purchaseId', pid);
 end $$;
 
 -- Rows {name, category, fits, location, qty, price, cost, min, code}; same name + codes = one item with qualities.
@@ -896,7 +913,7 @@ create or replace function public.save_repair_code(p_code text, p_name text, p_c
 language plpgsql security definer set search_path = '' as $$
 declare u public.profiles := private.owner_(); nm text := private.text_(p_name, 'Repair');
 begin
-  perform private.check_int(p_cost, 'Cost price');
+  if p_cost is not null or p_original is null then perform private.check_int(p_cost, 'Cost price'); end if;
   if p_original is null then
     perform private.add_code(p_code, 'repair');
     insert into public.repair_codes (code, name) values (p_code, nm);
@@ -910,7 +927,7 @@ begin
       update public.codes set code = p_code where code = p_original;
     end if;
     update public.repair_codes set name = nm where code = p_code;
-    update private.repair_code_costs set cost = p_cost where code = p_code;
+    if p_cost is not null then update private.repair_code_costs set cost = p_cost where code = p_code; end if;
     perform private.audit(u, format('Edited repair code · %s %s', p_code, nm), 'stock');
   end if;
   perform private.touch();
@@ -1016,6 +1033,84 @@ begin
   perform private.audit(u, 'Logged out all other devices', 'device');
 end $$;
 
+-- ================================================================ undo (same user within 10 minutes, or the owner; all logged)
+
+create or replace function public.undo_preorder_bought(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare u public.profiles; p public.preorders;
+begin
+  select * into p from public.preorders where id = p_id and deleted_at is null for update;
+  if not found or p.status <> 'bought' then raise exception 'This pre-order is not marked bought'; end if;
+  u := private.may_undo(p.bought_by, p.bought_at);
+  delete from private.preorder_costs where preorder_id = p.id;
+  update public.preorders set status = 'advance', bought_by = null, bought_at = null where id = p.id;
+  perform private.audit(u, 'Undid mark bought · ' || p.item, 'edit');
+  perform private.touch();
+end $$;
+
+-- Cancels the pre-order sale (and the udhar it made), puts back a price bargained at delivery, back to "bought".
+create or replace function public.undo_preorder_deliver(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare u public.profiles; p public.preorders; s public.sales; ud public.udhar; e public.price_edits;
+begin
+  select * into p from public.preorders where id = p_id and deleted_at is null for update;
+  if not found or p.status <> 'delivered' or p.sale_id is null then raise exception 'This pre-order is not delivered'; end if;
+  select * into s from public.sales where id = p.sale_id for update;
+  u := private.may_undo(s.worker_id, s.ts);
+  select * into ud from public.udhar where sale_id = s.id;
+  if ud.id is not null and (exists (select 1 from public.udhar_payments where udhar_id = ud.id) or exists (select 1 from public.price_edits where target = 'udhar' and target_id = ud.id)) then
+    raise exception 'Part of its udhar is already paid or changed. Ask the owner.';
+  end if;
+  delete from public.udhar where id = ud.id;
+  update public.sales set voided_at = now() where id = s.id;
+  select * into e from public.price_edits where target = 'preorder' and target_id = p.id and reason = 'Bargain at delivery' and ts = s.ts;
+  if e.id is not null then
+    update public.preorders set total = e.old where id = p.id;
+    delete from public.price_edits where id = e.id;
+  end if;
+  update public.preorders set status = 'bought', sale_id = null where id = p.id;
+  perform private.audit(u, 'Undid delivery · ' || p.item, 'edit');
+  perform private.touch();
+end $$;
+
+create or replace function public.undo_udhar_payment(p_payment uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare u public.profiles; y public.udhar_payments; cname text;
+begin
+  select * into y from public.udhar_payments where id = p_payment for update;
+  if not found then raise exception 'Payment not found'; end if;
+  u := private.may_undo(y."by", y.ts);
+  select c.name into cname from public.udhar d join public.customers c on c.id = d.customer_id where d.id = y.udhar_id;
+  delete from public.udhar_payments where id = y.id;
+  perform private.audit(u, format('Undid udhar payment %s · %s', private.rupees(y.amount), cname), 'edit');
+  perform private.touch();
+end $$;
+
+-- Owner only (restock is owner-only), within 10 minutes; refused if that stock was already sold.
+create or replace function public.undo_restock(p_purchase uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare u public.profiles := private.owner_(); pu private.purchases; it public.items; pc public.price_codes;
+begin
+  select * into pu from private.purchases where id = p_purchase for update;
+  if not found then raise exception 'Restock not found'; end if;
+  if pu.undone_at is not null then raise exception 'This restock was already undone'; end if;
+  if pu.ts < now() - interval '10 minutes' then raise exception 'Too late to undo this restock'; end if;
+  select * into it from public.items where id = pu.item_id for update;
+  select * into pc from public.price_codes where code = pu.code for update;
+  if it.qty < pu.qty or (pc.qty is not null and pc.qty < pu.qty) then
+    raise exception 'Some of this stock is already sold. Adjust it with a new restock instead.';
+  end if;
+  update public.items set qty = qty - pu.qty where id = it.id;
+  if pc.code is not null then update public.price_codes set qty = qty - pu.qty where code = pc.code and qty is not null; end if;
+  if pu.old_cost is not null then
+    if pc.code is not null then update private.price_code_costs set cost = pu.old_cost where code = pc.code;
+    else update private.item_costs set cost = pu.old_cost where item_id = it.id; end if;
+  end if;
+  update private.purchases set undone_at = now() where id = pu.id;
+  perform private.audit(u, format('Undid restock %s%s −%s', it.name, coalesce(' (' || pc.code || ')', ''), pu.qty), 'stock');
+  perform private.touch();
+end $$;
+
 -- ================================================================ audit triggers (cost and account changes, whoever makes them)
 
 create or replace function private.audit_cost_change() returns trigger
@@ -1028,9 +1123,9 @@ begin
   end if;
   return new;
 end $$;
-create trigger audit_cost after update on private.item_costs for each row execute function private.audit_cost_change();
-create trigger audit_cost after update on private.price_code_costs for each row execute function private.audit_cost_change();
-create trigger audit_cost after update on private.repair_code_costs for each row execute function private.audit_cost_change();
+create or replace trigger audit_cost after update on private.item_costs for each row execute function private.audit_cost_change();
+create or replace trigger audit_cost after update on private.price_code_costs for each row execute function private.audit_cost_change();
+create or replace trigger audit_cost after update on private.repair_code_costs for each row execute function private.audit_cost_change();
 
 create or replace function private.audit_profile_change() returns trigger
 language plpgsql security definer set search_path = '' as $$
@@ -1043,9 +1138,9 @@ begin
   end if;
   return new;
 end $$;
-create trigger audit_profile after update on public.profiles for each row execute function private.audit_profile_change();
+create or replace trigger audit_profile after update on public.profiles for each row execute function private.audit_profile_change();
 
 -- The audit log can't be changed or removed by anyone through the app.
 create or replace function private.audit_is_append_only() returns trigger language plpgsql set search_path = '' as $$
 begin raise exception 'The activity log can''t be changed'; end $$;
-create trigger audit_append_only before update or delete on private.audit_log for each row execute function private.audit_is_append_only();
+create or replace trigger audit_append_only before update or delete on private.audit_log for each row execute function private.audit_is_append_only();

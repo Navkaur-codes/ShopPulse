@@ -206,6 +206,63 @@ do $$ declare cat uuid; simple jsonb; coded jsonb; cust jsonb; pre jsonb; r json
   perform pg_temp.check(cnt = 2, 'cost changes (restock QA, repair B2) logged by the trigger');
 end $$;
 
+-- ---------------------------------------------------------------- undo: same user within 10 minutes, or the owner; all logged
+do $$ declare cust uuid; pre uuid; ud uuid; pay uuid; pur uuid; cable uuid := '00000000-0000-0000-0000-000000000101'; begin
+  -- worker: mark bought → undo; an old one only the owner can undo
+  perform pg_temp.login('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000b');
+  set local role authenticated;
+  cust := (public.add_customer('Undo Test', '9811111111', false) ->> 'id')::uuid;
+  pre := (public.add_preorder(cust, 'Flip cover', 'A15', 600, 100) ->> 'id')::uuid;
+  perform public.preorder_bought(pre, 250);
+  perform public.undo_preorder_bought(pre);
+  perform pg_temp.check((select p ->> 'status' from jsonb_array_elements(public.list_preorders()) p where (p ->> 'id')::uuid = pre) = 'advance', 'undo bought → advance');
+  perform public.preorder_bought(pre, 260);
+  reset role;
+  update public.preorders set bought_at = now() - interval '11 minutes' where id = pre;
+  perform pg_temp.login('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000b');
+  set local role authenticated;
+  perform pg_temp.refused(format('select public.undo_preorder_bought(%L)', pre), 'Only the owner can undo');
+  -- deliver at a bargained price on udhar → undo puts back price, status and removes the udhar
+  perform public.preorder_deliver(pre, 550, 'udhar');
+  perform pg_temp.check(exists (select 1 from jsonb_array_elements(public.list_udhar()) u where (u ->> 'customerId')::uuid = cust), 'delivery made udhar');
+  perform public.undo_preorder_deliver(pre);
+  perform pg_temp.check((select (p ->> 'status') || ' ' || (p ->> 'total') from jsonb_array_elements(public.list_preorders()) p where (p ->> 'id')::uuid = pre) = 'bought 600', 'undo delivery → bought at the old price');
+  perform pg_temp.check(not exists (select 1 from jsonb_array_elements(public.list_udhar()) u where (u ->> 'customerId')::uuid = cust), 'undo delivery removed its udhar');
+  -- udhar payment → undo by the same worker
+  perform public.record_bill('[{"kind":"spot","name":"Case","cost":100,"qty":1,"price":500}]', cust, 'udhar');
+  ud := (select (u ->> 'id')::uuid from jsonb_array_elements(public.list_udhar()) u where (u ->> 'customerId')::uuid = cust);
+  pay := (public.pay_udhar(ud, 200, 'cash') ->> 'paymentId')::uuid;
+  perform pg_temp.check((select (u -> 'payments' -> 0 ->> 'id')::uuid from jsonb_array_elements(public.list_udhar()) u where (u ->> 'id')::uuid = ud) = pay, 'payment id listed');
+  perform public.undo_udhar_payment(pay);
+  pay := (public.pay_udhar(ud, 300, 'upi') ->> 'paymentId')::uuid;
+  perform pg_temp.refused('select public.undo_restock(''00000000-0000-0000-0000-000000000000'')', 'Only the owner');
+  reset role;
+  update public.udhar_payments set ts = now() - interval '11 minutes' where id = pay;
+  perform pg_temp.check((select amount from public.udhar where id = ud) - (select coalesce(sum(amount), 0) from public.udhar_payments where udhar_id = ud) = 200, 'undo payment put the balance back');
+  perform pg_temp.login('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000b');
+  set local role authenticated;
+  perform pg_temp.refused(format('select public.undo_udhar_payment(%L)', pay), 'Only the owner can undo');
+  reset role;
+  -- verified owner: undoes the old payment and the old mark-bought; restock with a new cost → undo restores qty and cost
+  perform pg_temp.login('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a');
+  set local role authenticated;
+  perform public.undo_udhar_payment(pay);
+  pur := (public.restock(cable, null, 3, 60) ->> 'purchaseId')::uuid;
+  perform public.undo_restock(pur);
+  perform pg_temp.refused(format('select public.undo_restock(%L)', pur), 'already undone');
+  perform pg_temp.check((public.reveal_cost('item', cable::text, '1234') -> 'rows' -> 0 ->> 'cost')::int = 45, 'undo restock restored the old cost');
+  pur := (public.restock(cable, null, 2, null) ->> 'purchaseId')::uuid;
+  perform public.record_bill(format('[{"kind":"stock","itemId":"%s","qty":7,"price":199}]', cable)::jsonb, null, 'cash');
+  perform pg_temp.refused(format('select public.undo_restock(%L)', pur), 'already sold');
+  -- repair edit without a cost keeps the old cost; a new code needs one
+  perform public.save_repair_code('F1', 'Folder change (copy)', null, 'F1');
+  perform pg_temp.check((public.reveal_cost('repair', 'F1', '1234') -> 'rows' -> 0 ->> 'cost')::int = 950, 'repair edit kept the cost');
+  perform pg_temp.refused('select public.save_repair_code(''K9'', ''Speaker'', null, null)', 'Cost price must be');
+  reset role;
+  perform pg_temp.check((select qty from public.items where id = cable) = 0, 'cable sold out after the undone restock');
+  perform pg_temp.check((select count(*) from private.audit_log where what like 'Undid %') = 5, 'every undo is logged');
+end $$;
+
 -- ---------------------------------------------------------------- verified owner: PIN lockout and the append-only log
 select pg_temp.login('00000000-0000-0000-0000-0000000000a1', '00000000-0000-0000-0000-00000000000a');
 set local role authenticated;

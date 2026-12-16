@@ -133,7 +133,7 @@ Adds automatic and bulk sending (no taps), delivery status, QR "send HI to join"
 - `repair_codes`: code, name. *Read: all.* A code is unique across `price_codes` **and** `repair_codes` (one shared `codes` registry).
 - `customers`: name, phone (unique, 10 digits), offers_ok, created_by. *Workers reach them only through `search_customers`; the owner (verified) reads all.*
 - `sales`: ts, worker_id, customer_id?, pay `cash | upi | udhar`, advance, voided_at. `sale_lines`: sale_id, kind `stock | repair | spot | preorder`, item_id?, code?, name, qty, price. *Owner (verified) reads all; a worker reads only their own, through `my_day`.*
-- `preorders`: customer, item, model, total, advance, status `advance | bought | delivered`, due, created_by, sale_id (set on delivery), deleted_at. *Read: all.*
+- `preorders`: customer, item, model, total, advance, status `advance | bought | delivered`, due, created_by, bought_by + bought_at (for Undo), sale_id (set on delivery), deleted_at. *Read: all.*
 - `price_edits`: target `udhar | preorder`, target_id, old, new, reason, by, ts.
 - `udhar`: customer, amount, original, sale_id?, note, created_by. `udhar_payments`: udhar_id, amount, method `cash | upi`, by, ts. Balance = amount − payments. An entry leaves the list at 0 and stays in history.
 - `reorders`: item_id or text, qty, added_by, status `pending | done | deleted`.
@@ -145,13 +145,13 @@ Adds automatic and bulk sending (no taps), delivery status, QR "send HI to join"
 **Private schema** (not exposed to the web API; reached only through checked `security definer` functions):
 - `private.item_costs` (item → cost, min), `private.price_code_costs` (code → cost, min), `private.repair_code_costs` (code → cost);
 - `private.sale_line_costs` (line → cost, min, copied at billing time so profit is fixed), `private.preorder_costs` (pre-order → cost);
-- `private.purchases` (restock / reorder done: item, code, qty, cost);
+- `private.purchases` (restock / reorder done: item, code, qty, cost, old_cost and undone_at for Undo);
 - `private.cost_pin` (bcrypt hash, failed tries, locked until), `private.login_codes` (user, code hash, purpose, expires, tries, used), `private.verified_devices` (user, session id, device, verified at, last seen);
 - `private.audit_log`: insert-only; nobody can update or delete.
 
 **Checked functions:**
-- Anyone: `record_bill`, `void_bill` (own, within 10 min), `search_customers`, `add_customer`, `add_preorder`, `preorder_bought`, `preorder_deliver`, `edit_price`, `delete_preorder` / `restore_preorder`, `pay_udhar`, `add_reorder`, `add_expense`, `my_day`.
-- Owner (verified session): `reveal_cost`, `set_cost_pin` / `change_cost_pin` / `reset_cost_pin`, `save_item`, `save_repair_code`, `restock`, `reorder_done`, `import_items`, `set_low_at`, `analytics_lines`, `ledger`, `worker_profile`, `customer_history`, `audit_list`, settings / templates / categories writes.
+- Anyone: `record_bill`, `void_bill` (own, within 10 min), `undo_preorder_bought`, `undo_preorder_deliver`, `undo_udhar_payment` (own, within 10 min; the owner any time), `search_customers`, `add_customer`, `add_preorder`, `preorder_bought`, `preorder_deliver`, `edit_price`, `delete_preorder` / `restore_preorder`, `pay_udhar`, `add_reorder`, `add_expense`, `my_day`.
+- Owner (verified session): `reveal_cost`, `set_cost_pin` / `change_cost_pin` / `reset_cost_pin`, `save_item`, `save_repair_code`, `restock` + `undo_restock` (within 10 min), `reorder_done`, `import_items`, `set_low_at`, `analytics_lines`, `ledger`, `worker_profile`, `customer_history`, `audit_list`, settings / templates / categories writes.
 
 ## Screens
 The approved click-through (`D:\client-project-2\clickthrough`, kept out of git) is the spec for every screen's layout, flow and wording.

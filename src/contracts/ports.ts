@@ -77,15 +77,21 @@ export interface Ports {
     list(): Promise<Preorder[]>
     create(input: NewPreorder): Promise<Preorder>
     markBought(id: string, cost: number): Promise<void>
+    /** Undo "Mark bought": the same worker within 10 minutes, or the owner. */
+    undoBought(id: string): Promise<void>
     /** Records a pre-order sale at `finalPrice` (advance ≤ final ≤ total). */
     deliver(id: string, finalPrice: number, pay: Pay): Promise<void>
+    /** Undo "Delivered": cancels the pre-order sale (and its udhar); the same worker within 10 minutes, or the owner. */
+    undoDeliver(id: string): Promise<void>
     editPrice(id: string, newTotal: number, reason: string): Promise<void>
     remove(id: string): Promise<void>
     restore(id: string): Promise<void>
   }
   udhar: {
     list(): Promise<Udhar[]>
-    pay(id: string, amount: number, method: PayNow): Promise<void>
+    pay(id: string, amount: number, method: PayNow): Promise<{ paymentId: string }>
+    /** Undo a payment: the same worker within 10 minutes, or the owner. */
+    undoPayment(paymentId: string): Promise<void>
     /** Lowers the open balance to `newBalance` (never below 0), with a reason. */
     editAmount(id: string, newBalance: number, reason: string): Promise<void>
   }
@@ -115,11 +121,14 @@ export interface Ports {
   stock: {
     addItem(input: ItemInput): Promise<Item>
     setLowAt(target: { itemId: string } | { categoryId: string }, lowAt: number): Promise<void>
-    restock(itemId: string, code: string | null, qty: number, cost: number | null): Promise<void>
+    restock(itemId: string, code: string | null, qty: number, cost: number | null): Promise<{ purchaseId: string }>
+    /** Undo a restock within 10 minutes (qty back off, old cost back); refused if that stock was already sold. */
+    undoRestock(purchaseId: string): Promise<void>
     importItems(rows: ImportRow[]): Promise<{ imported: number }>
   }
   repairs: {
-    save(input: { code: string; name: string; cost: number }, original?: string): Promise<void>
+    /** `cost` null keeps the old cost when editing (the screen never loads it); a new code needs a cost. */
+    save(input: { code: string; name: string; cost: number | null }, original?: string): Promise<void>
     remove(code: string): Promise<void>
     restore(code: string): Promise<void>
   }

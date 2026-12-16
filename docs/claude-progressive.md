@@ -3,44 +3,41 @@
 > Rewritten by Main **before every stage**; imported by CLAUDE.md. Only *what is true right now*. Keep under 80 lines.
 
 ## Now
-- **Stage:** 1 (Screens on sample data). Sessions **A, B, C, D** work in parallel in their worktrees, started and checked by the **Integrator**. Main changes shared code only on request.
-- **UI spec:** the approved click-through at `D:\client-project-2\clickthrough` (read-only, not in git). Copy its screens, flows and wording; follow PLAN.md "Click-through → real build: security rules" for the data.
-- **Mode:** mock only (`VITE_DATA_MODE=mock`, the default; no `.env` needed). Mock login: names `owner`, `aman`, `ravi`, any password; email code `K7P-4QX-9MZ`; cost PIN `1234`. The mock enforces the server's rules (owner calls need the verified owner; no cost/min in worker data).
-- **Live:** https://shelflekha.pages.dev (Cloudflare Pages, mock mode). Deploys only when the user pushes `release` at a milestone (`docs/deploy.md`).
-- **Databases:** the Supabase **test** project has the schema, and `supabase/tests/security.sql` passes there. It is used from Stage 2. The real project is made at go-live.
-- **Email codes:** built; the Gmail setup and live test are at go-live (`docs/email-setup.md`).
+- **Stage:** 2 (Real database). Sessions **A, B, C, D** switch their screens to the Supabase **test** project, in their worktrees, started and checked by the **Integrator**. Main changes shared code only on request.
+- **Stage 1 is merged** (CHECKPOINT 1, `0a7c863`). Live demo: https://shelflekha.pages.dev (still mock until CHECKPOINT 2).
+- **UI spec:** the click-through at `D:\client-project-2\clickthrough`; data rules: PLAN.md "Click-through → real build: security rules".
+- **Databases:** Supabase **test** project `ammtcatcdsboyqvidsmx` (schema + Stage 2 migration applied; `supabase/tests/security.sql` passes there). The real project is made at go-live. Never test anywhere else (T7).
+- **Email codes are at go-live** (`docs/email-setup.md`). On the test project, Main runs `supabase/dev/test-accounts.sql` instead: it links the test logins (`owner`, `aman`, `ravi`), sets cost PIN `1234`, and verifies the owner's test browsers. Not testable before go-live: Add worker, Set/Change/Forgot PIN, the owner's code screen on a real project.
 
-## Frozen contracts (change only through Main: append a request to docs/progress.md → "Contract change requests")
-- `src/contracts/*` (types + `Ports`), `src/ports/*` (`api`, `useData`, mock, supabase), `src/lib/*` (except C's `whatsapp.ts`), `supabase/**`.
-- Shared UI in `src/components/`: `ui.tsx` (kit + `Loading`), `state.tsx` (`useApp`, `useSession`, `errorText`, toasts), `CostReveal`, `customers.tsx` (`CustomerPicker`, `NewCustomerSheet`), `sheets.tsx` (`ExpenseSheet`, `PriceEditSheet`, `lastEdit`), `SaleLineRow`, `stock.tsx` (`StockBrowser`, `ItemPickerSheet`), `orders.tsx` (`ReorderList`, `AddReorderSheet`, `NewPreorderSheet`).
-- App shell `src/app/*`: routes are fixed; each session replaces only its placeholder pages (see its context file).
+## Running a worktree in Supabase mode
+- `.env` in the worktree (the user makes it; never in chat or git): `VITE_DATA_MODE=supabase`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (the test project's public values). No database URL or other secret in worktrees.
+- Unit tests always run on the mock (`vite.config.ts` pins `VITE_DATA_MODE=mock` for Vitest), so they stay deterministic.
+- The test project starts empty: add items, codes and repair codes through the owner's Stock and Repair screens (or a CSV/.xlsx import). Test data stays on the test project.
 
-## How pages are written
-- Data: `const { data, error } = useData(() => api.x.y(), [deps])`; show `<Loading error={error} />` until `data` arrives. Writes: `await api.x.y(...)` in try/catch, showing `errorText(e)`; success → `toast(text, undo?)`.
-- `CustomerPicker` works with `Customer` objects. Costs appear only through `CostReveal`; never load a cost yourself.
-- CSP: `style-src 'self'`, so no `<style>` tags or libraries that inject them (React `style={…}` is fine). No new packages without a request.
-- Look: CLAUDE.md §7 + §8a, same components everywhere, phone first (375px), light and dark.
+## Contract changes for Stage 2 (Main, done; frozen again)
+- `preorders.undoBought(id)`, `preorders.undoDeliver(id)`, `udhar.undoPayment(paymentId)` (`udhar.pay` → `{ paymentId }`, `UdharPayment.id`), `stock.undoRestock(purchaseId)` (`stock.restock` → `{ purchaseId }`). Rule on the server: the same user within 10 minutes, or the owner; restock undo is owner-only and refused once that stock is sold. All logged.
+- `repairs.save({ cost: null })` keeps the old cost when editing.
+- `src/lib/xlsx.ts`: `readXlsx(bytes)` reads an .xlsx's first sheet into the same rows as CSV (no web workers, so the CSP holds). Package `fflate` 0.8.3.
 
-## Stage 1 goals (details and "Done when" in docs/context/context-<A|B|C|D>.md)
-- **A Counter** (`src/features/worker`): Stock, Bill (stock + repair + on-spot), My Day (+ expense, Log out).
-- **B Owner insights** (`src/features/owner`): Analytics, Workers, Ledger & expenses, Cost PIN, Activity, Devices.
-- **C Customers & orders** (`src/features/customers`, `src/features/orders`, `src/lib/whatsapp.ts`): Orders (pre-orders + reorder), worker Customers + Udhar, owner Customers + offers, Message templates.
-- **D Stock-in & operations** (`src/features/items`, `src/features/admin`): owner Stock (add, import, restock, reorder Done), Repair codes, Categories, Shop settings.
+## Stage 2 goals (details and "Done when" in docs/context/context-<A|B|C|D>.md)
+- **All:** run on the test project; show server refusals in plain words (`errorText`); screens refresh on their own (`live.subscribe`) when another phone changes data; no request returns cost fields to a worker (check the network tab).
+- **A Counter:** bills through `bills.record`, Undo through `bills.void`.
+- **B Owner insights:** Analytics, worker profiles and Ledger update live from a worker's bill (two-phone test).
+- **C Customers & orders:** Undo after Mark bought, Delivered and Take payment.
+- **D Stock-in & operations:** Undo after Restock; repair edit without cost; `.xlsx` import.
 
-## CHECKPOINT 1 (run by the Integrator, not Main)
-- Every session's "Done when" met; tests + `npx tsc -b` green; each branch touches only its owned paths (+ `docs/progress.md`).
-- Merges A → B → C → D into `main`; full tests + build green.
-- Milestone: the user pushes `main` and `release`; the owner tries the whole app on his phone at shelflekha.pages.dev; his feedback goes here for Stage 2.
+## CHECKPOINT 2 (run by the Integrator)
+- Every "Done when"; tests + `npx tsc -b` green; owned paths only. Merge A → B → C → D.
+- Deploy against the test project: Cloudflare env `VITE_DATA_MODE=supabase`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`; milestone push of `main` and `release`.
+- **Two-phone test** on the live site (worker bills `OA` ₹650 → owner's Analytics and the worker profile add ₹650 / ₹150 profit without a refresh) and the security checks in PLAN.md "Verification" that don't need email; Supabase Security Advisor clean; `npm audit` clean.
 
 ## Temporary rules for this stage
-- Mock mode only; no session touches Supabase or `.env`.
+- Test project only; no session reads or writes the database except through the app's ports. SQL changes go through Main.
 - 📌 checkpoint after every finished task, to the Integrator; the user does every git write.
-- **Push only at milestones (user's choice):** checkpoints give `git add` + `git commit`; `git push` and `git push origin main:release` only at a milestone. Worktrees share the local repo, so merges need no push.
+- **Push only at milestones (user's choice):** checkpoints give `git add` + `git commit`; `git push` and `git push origin main:release` only at CHECKPOINT 2.
 
-## Decisions pending (ask the owner at CHECKPOINT 1; build with the default)
-- Sold below minimum price → default: allow, flag red in the worker profile.
-- Worker undoes a bill after saving → default: same worker within 10 minutes, then owner only.
-- Udhar limit per customer → default: none.
+## Decided by the owner (Stage 2)
+- Sold below minimum price: allowed, flagged red. Bill undo: same worker within 10 minutes, then owner only. No udhar limit. Undo buttons added (above). `.xlsx` import: yes.
 
 ## Worktree folders
 | Session | Folder | Branch |

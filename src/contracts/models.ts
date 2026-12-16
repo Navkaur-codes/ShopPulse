@@ -83,7 +83,7 @@ export interface Preorder {
   edits: PriceEdit[]
 }
 
-export interface UdharPayment { amount: number; method: PayNow; by: string; ts: string }
+export interface UdharPayment { id: string; amount: number; method: PayNow; by: string; ts: string }
 export interface Udhar {
   id: string
   customerId: string

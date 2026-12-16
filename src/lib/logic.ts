@@ -1,4 +1,4 @@
-import type { Category, ImportRow, Item, LineKind, OwnerLine, OwnerSale, RepairCode, Sale, SaleLine, Udhar } from '../contracts'
+import type { Category, ImportRow, Item, LineKind, OwnerLine, OwnerSale, RepairCode, Sale, SaleLine } from '../contracts'
 import { addDays, dateLong, dayKey, fromKey, monthKey, monthLabel } from './format'
 
 // ---------- Stock ----------
@@ -123,7 +123,7 @@ export function periodOf(tab: Period, day: string, month: string, year: number, 
 
 // ---------- Udhar & customers ----------
 
-export const udharBalance = (u: Pick<Udhar, 'amount' | 'payments'>) => u.amount - u.payments.reduce((a, p) => a + p.amount, 0)
+export const udharBalance = (u: { amount: number; payments: { amount: number }[] }) => u.amount - u.payments.reduce((a, p) => a + p.amount, 0)
 
 /** Empty string when valid; otherwise the message to show. */
 export const phoneProblem = (phone: string) =>

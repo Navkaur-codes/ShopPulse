@@ -116,3 +116,55 @@ describe('codes', () => {
     await expect(api.repairs.save({ code: 'OA', name: 'x', cost: 10 })).rejects.toThrow('already used')
   })
 })
+
+describe('undo (same user within 10 minutes, or the owner)', () => {
+  const later = () => { clock = new Date(clock.getTime() + 11 * 60000) }
+
+  it('mark bought and delivered can be undone; an old one needs the owner', async () => {
+    await asWorker()
+    const p = await api.preorders.create({ customerId: 'c1', item: 'Flip cover', model: 'A15', total: 600, advance: 100 })
+    await api.preorders.markBought(p.id, 250)
+    await api.preorders.undoBought(p.id)
+    await api.preorders.markBought(p.id, 260)
+    await api.preorders.deliver(p.id, 550, 'udhar')
+    await api.preorders.undoDeliver(p.id)
+    const back = (await api.preorders.list()).find((x) => x.id === p.id)!
+    expect(back).toMatchObject({ status: 'bought', total: 600 })
+    expect((await api.udhar.list()).some((u) => u.note === 'Pre-order · Flip cover')).toBe(false)
+    later()
+    await expect(api.preorders.undoBought(p.id)).rejects.toThrow('Only the owner')
+    await asOwner()
+    await api.preorders.undoBought(p.id)
+  })
+  it('a payment can be undone by the same worker, later only by the owner', async () => {
+    await asWorker()
+    const u = (await api.udhar.list())[0]
+    const { paymentId } = await api.udhar.pay(u.id, 100, 'cash')
+    await api.udhar.undoPayment(paymentId)
+    const second = await api.udhar.pay(u.id, 100, 'upi')
+    later()
+    await expect(api.udhar.undoPayment(second.paymentId)).rejects.toThrow('Only the owner')
+    await asOwner()
+    await api.udhar.undoPayment(second.paymentId)
+    expect((await api.udhar.list()).find((x) => x.id === u.id)!.payments.map((p) => p.id)).not.toContain(second.paymentId)
+  })
+  it('restock undo puts qty and cost back, and is refused once that stock is sold', async () => {
+    await asOwner()
+    const it = (await api.catalog.items()).find((i) => !i.codes.length && i.qty > 0)!
+    const before = (await api.cost.reveal({ kind: 'item', id: it.id }, '1234'))[0].cost
+    const { purchaseId } = await api.stock.restock(it.id, null, 3, before + 10)
+    await api.stock.undoRestock(purchaseId)
+    expect((await api.catalog.items()).find((i) => i.id === it.id)!.qty).toBe(it.qty)
+    expect((await api.cost.reveal({ kind: 'item', id: it.id }, '1234'))[0].cost).toBe(before)
+    await expect(api.stock.undoRestock(purchaseId)).rejects.toThrow('already undone')
+    const again = await api.stock.restock(it.id, null, 2, null)
+    await api.bills.record({ customerId: null, pay: 'cash', lines: [{ kind: 'stock', itemId: it.id, code: null, qty: it.qty + 2, price: 100 }] })
+    await expect(api.stock.undoRestock(again.purchaseId)).rejects.toThrow('already sold')
+  })
+  it('editing a repair without a cost keeps the old cost', async () => {
+    await asOwner()
+    await api.repairs.save({ code: 'F1', name: 'Folder change (copy)', cost: null }, 'F1')
+    expect(await api.cost.reveal({ kind: 'repair', code: 'F1' }, '1234')).toEqual([{ code: null, cost: 950, min: null }])
+    await expect(api.repairs.save({ code: 'K9', name: 'Speaker', cost: null })).rejects.toThrow('cost')
+  })
+})

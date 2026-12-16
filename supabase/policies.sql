@@ -1,4 +1,4 @@
--- ShelfLekha access rules. Run after functions.sql. Default deny everywhere:
+-- ShelfLekha access rules. Run after functions.sql (safe to run again). Default deny everywhere:
 -- * no role can read or write any table directly (RLS on, no policies, privileges revoked);
 -- * the only door is the checked functions, and only signed-in users may call them;
 -- * the private schema is not exposed to the web API, and nothing outside the database owner can touch it.
@@ -11,8 +11,13 @@ alter default privileges in schema public revoke all on sequences from anon, aut
 
 -- The one exception: a timestamp row so phones learn "something changed" through Realtime. No shop data in it.
 grant select on public.shop_events to authenticated;
+drop policy if exists shop_events_read on public.shop_events;
 create policy shop_events_read on public.shop_events for select to authenticated using (true);
-alter publication supabase_realtime add table public.shop_events;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'shop_events') then
+    alter publication supabase_realtime add table public.shop_events;
+  end if;
+end $$;
 
 -- ---------------------------------------------------------------- private schema: owner of the database only
 revoke all on schema private from public, anon, authenticated;
@@ -33,7 +38,8 @@ grant execute on function
   public.owner_lists(), public.add_to_list(uuid, text, uuid[]), public.log_message(uuid, text),
   public.list_preorders(), public.add_preorder(uuid, text, text, int, int), public.preorder_bought(uuid, int), public.preorder_deliver(uuid, int, text),
   public.edit_price(text, uuid, int, text), public.delete_preorder(uuid), public.restore_preorder(uuid),
-  public.list_udhar(), public.pay_udhar(uuid, int, text),
+  public.list_udhar(), public.pay_udhar(uuid, int, text), public.undo_udhar_payment(uuid),
+  public.undo_preorder_bought(uuid), public.undo_preorder_deliver(uuid), public.undo_restock(uuid),
   public.list_reorders(), public.add_reorder(uuid, text, int), public.reorder_done(uuid, int, int), public.delete_reorder(uuid), public.restore_reorder(uuid),
   public.add_expense(text, int),
   public.owner_period(timestamptz, timestamptz), public.list_workers(), public.set_worker_active(uuid, boolean),

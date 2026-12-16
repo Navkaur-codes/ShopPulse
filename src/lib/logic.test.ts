@@ -64,7 +64,7 @@ describe('owner totals', () => {
 
 describe('udhar and phones', () => {
   it('balance = amount − payments', () => {
-    expect(udharBalance({ amount: 1000, payments: [{ amount: 600, method: 'cash', by: 'A', ts: '' }] })).toBe(400)
+    expect(udharBalance({ amount: 1000, payments: [{ amount: 600 }] })).toBe(400)
   })
   it('checks Indian mobile numbers', () => {
     expect(phoneProblem('9876543210')).toBe('')

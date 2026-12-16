@@ -58,6 +58,9 @@ Need a change? Contract change request in `docs/progress.md`.
 
 ## Stage 2: Real database
 - Switch to Supabase.
+- **Add Undo** after **Restock** (user's decision): `stock.restock` now returns `{ purchaseId }` → toast with Undo → `stock.undoRestock(purchaseId)` (within 10 minutes; refused if that stock was already sold).
+- **Repair edit:** `repairs.save` takes `cost: null` to keep the old cost, so editing a name no longer asks for the cost.
+- **`.xlsx` import:** read the file with `readXlsx(new Uint8Array(await file.arrayBuffer()))` from `src/lib/xlsx.ts` (same rows as the CSV path, then `parseImport`). Accept `.xlsx` and `.csv`.
 - **Done when:**
   - a worker can't open `/o/stock` (guard + server denial);
   - Reorder Done with qty 10 → stock 10 on both phones;

@@ -71,7 +71,9 @@ export function createSupabasePorts(url: string, anonKey: string): Ports {
       list: () => call('list_preorders'),
       create: (p) => call('add_preorder', { p_customer: p.customerId, p_item: p.item, p_model: p.model, p_total: p.total, p_advance: p.advance }),
       markBought: (id, cost) => call('preorder_bought', { p_id: id, p_cost: cost }),
+      undoBought: (id) => call('undo_preorder_bought', { p_id: id }),
       deliver: (id, final, pay) => call('preorder_deliver', { p_id: id, p_final: final, p_pay: pay }),
+      undoDeliver: (id) => call('undo_preorder_deliver', { p_id: id }),
       editPrice: (id, n, reason) => call('edit_price', { p_target: 'preorder', p_id: id, p_new: n, p_reason: reason }),
       remove: (id) => call('delete_preorder', { p_id: id }),
       restore: (id) => call('restore_preorder', { p_id: id }),
@@ -79,6 +81,7 @@ export function createSupabasePorts(url: string, anonKey: string): Ports {
     udhar: {
       list: () => call('list_udhar'),
       pay: (id, amount, method) => call('pay_udhar', { p_id: id, p_amount: amount, p_method: method }),
+      undoPayment: (id) => call('undo_udhar_payment', { p_payment: id }),
       editAmount: (id, n, reason) => call('edit_price', { p_target: 'udhar', p_id: id, p_new: n, p_reason: reason }),
     },
     reorders: {
@@ -108,6 +111,7 @@ export function createSupabasePorts(url: string, anonKey: string): Ports {
       addItem: (input) => call('add_item', { p: input }),
       setLowAt: (t, n) => call('set_low_at', { p_item: 'itemId' in t ? t.itemId : null, p_category: 'categoryId' in t ? t.categoryId : null, p_low: n }),
       restock: (id, code, qty, cost) => call('restock', { p_item: id, p_code: code, p_qty: qty, p_cost: cost }),
+      undoRestock: (id) => call('undo_restock', { p_purchase: id }),
       importItems: (rows) => call('import_items', { p_rows: rows }),
     },
     repairs: {
