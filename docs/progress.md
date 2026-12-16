@@ -183,6 +183,15 @@
 - Clicked through at 375px in mock mode: worker Stock, Bill, Orders, Customers, My Day, Log out; worker sent away from `/o/*`; owner login + email code → Analytics, Stock, Repair, Customers, More and all 8 More pages. No console errors.
 - Open for Main: D's two contract change requests (below). Noted, not requested: Undo after Mark bought / Delivered / udhar payment (C) and after Restock (D) needs new functions; the Repair page's "Done N times" counts come from `owner.period` (carries line costs, never shown), and a counts-only call would be cleaner.
 - For the owner demo (decide at Stage 2): the three pending decisions in `claude-progressive.md`, plus whether he wants the missing Undo buttons and `.xlsx` import.
+- Milestone: the user pushed `main` and `release` (`0a7c863`); the live site serves the merged build, CSP present, no `Access-Control-Allow-Origin`.
+
+### 2026-12-16 · Integrator · User's decisions for Stage 2
+- Sold below minimum price → allowed; red in Analytics and "N below minimum" in the worker profile (as built).
+- Worker undoes a saved bill → the same worker within 10 minutes, then owner only (as built).
+- Udhar limit per customer → none.
+- Undo after pre-order "Mark bought", pre-order "Delivered", udhar "Take payment" and owner "Restock" → **add them** (the click-through has them): each through a new checked function, same worker or owner, within 10 minutes, written to the audit log.
+- `.xlsx` import → **yes** (D's request below).
+- For Main: these need contract changes (4 undo functions + ports + mock; `repairs.save` optional cost; an `.xlsx` package) before the Stage 2 file is written.
 
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
