@@ -44,7 +44,7 @@ $$;
 
 -- Tells every phone to reload (Realtime on public.shop_events). Carries no data.
 create or replace function private.touch() returns void language sql security definer set search_path = '' as $$
-  update public.shop_events set at = now()
+  update public.shop_events set at = now() where id  -- one-row table; Supabase's API rejects UPDATE without WHERE
 $$;
 
 create or replace function private.device() returns text language sql stable set search_path = '' as $$
@@ -727,11 +727,12 @@ begin
   if p.locked_until > now() then return jsonb_build_object('error', 'Locked for 5 minutes after 5 wrong tries'); end if;
   if extensions.crypt(coalesce(p_pin, ''), p.hash) <> p.hash then
     update private.cost_pin set fails = case when fails + 1 >= 5 then 0 else fails + 1 end,
-                                locked_until = case when fails + 1 >= 5 then now() + interval '5 minutes' end;
+                                locked_until = case when fails + 1 >= 5 then now() + interval '5 minutes' end
+    where id;
     perform private.audit(u, format('Wrong cost PIN (%s of 5)', p.fails + 1), 'pin', true);
     return jsonb_build_object('error', case when p.fails + 1 >= 5 then 'Locked for 5 minutes' else format('Wrong PIN · %s tries left', 4 - p.fails) end);
   end if;
-  update private.cost_pin set fails = 0;
+  update private.cost_pin set fails = 0 where id;
   if p_kind = 'repair' then
     select jsonb_build_array(jsonb_build_object('code', null, 'cost', c.cost, 'min', null)), r.code || ' · ' || r.name into v_rows, nm
     from public.repair_codes r join private.repair_code_costs c on c.code = r.code where r.code = p_key;
@@ -982,7 +983,8 @@ begin
   if ph <> '' and private.phone_problem(ph) is not null then raise exception 'Supplier number: %', private.phone_problem(ph); end if;
   if (p ->> 'pinSeconds') is null or (p ->> 'pinSeconds') not in ('5', '10', '30') then raise exception 'Pick 5, 10 or 30 seconds'; end if;
   update public.settings set shop_name = private.text_(p ->> 'shopName', 'Shop name'), supplier_phone = ph,
-    default_low_at = private.whole(p -> 'defaultLowAt', 'Default low-stock alert'), pin_seconds = (p ->> 'pinSeconds')::int;
+    default_low_at = private.whole(p -> 'defaultLowAt', 'Default low-stock alert'), pin_seconds = (p ->> 'pinSeconds')::int
+  where id;
   perform private.touch();
 end $$;
 

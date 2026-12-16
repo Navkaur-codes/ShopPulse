@@ -6,12 +6,21 @@ import { AppError, type Ports, type Session } from '../../contracts'
 /** Workers and the owner log in with a name; Supabase Auth needs an email, so names map to this never-real domain. */
 export const loginEmail = (username: string) => `${username.trim().toLowerCase()}@shelflekha.invalid`
 
+/** Our checked functions refuse with `raise exception` (code P0001), written for people; anything else is mapped to plain words. */
+export function plainDbError(e: { code?: string; message: string }) {
+  if (e.message.startsWith('Failed to fetch')) return 'No internet. Check the connection and try again.'
+  if (e.code === 'P0001') return e.message
+  console.warn('database error', e.code) // the code only, never the text (it may hold personal data)
+  if (e.code === '42501' || e.code?.startsWith('PGRST3')) return 'Please log in again.'
+  return 'Something went wrong. Try again.'
+}
+
 export function createSupabasePorts(url: string, anonKey: string): Ports {
   const sb = createClient(url, anonKey, { auth: { persistSession: true, autoRefreshToken: true } })
 
   const call = async <T,>(fn: string, args?: Record<string, unknown>): Promise<T> => {
     const { data, error } = await sb.rpc(fn, args)
-    if (error) throw new AppError(error.message.startsWith('Failed to fetch') ? 'No internet. Check the connection and try again.' : error.message)
+    if (error) throw new AppError(plainDbError(error))
     // Wrong PINs and codes come back as {error} so the server can count the failed try.
     if (data && typeof data === 'object' && 'error' in data) throw new AppError(String((data as { error: unknown }).error))
     return data as T

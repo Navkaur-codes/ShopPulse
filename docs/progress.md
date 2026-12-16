@@ -223,6 +223,15 @@
 - Fix (`src/app/Login.tsx`, `src/ports/supabase/index.ts`): if sending the code fails (send-code isn't deployed until go-live), the owner no longer stays on the name/password form with "Something went wrong". He goes on to the code screen, which says "Couldn't send the code. Try again in a minute." Refusals from the function itself (e.g. "Wait a minute…") still show as they are. Test added in `src/app/App.test.tsx`.
 - Reload after verification: `auth.current()` → the saved Supabase session → `me().verified` → owner tabs. Refreshes keep the same session id.
 
+### 2026-12-16 · Main · fix: writes failed through the API ("UPDATE requires a WHERE clause")
+- Cause: Supabase's API connections run pg-safeupdate, which rejects UPDATE/DELETE without WHERE. Four one-row updates had none: `private.touch()` (`shop_events`, so nearly every write failed), the two `cost_pin` updates in `reveal_cost`, and `save_settings`. `security.sql` runs over a direct connection, which never loads safeupdate.
+- Fix: `where id` on all four (each table's one-row key); re-applied `functions.sql` to the test project.
+- So it can't hide again: `supabase/tests/safeupdate.test.ts` (Vitest) fails on any UPDATE/DELETE without WHERE in `functions.sql` / `policies.sql`. It flags all four in the old committed file. Supabase doesn't allow `load 'safeupdate'` on a direct connection, so it can't run inside `security.sql`.
+- `security.sql` is now self-contained (its own ids, names, phones, codes `X…`; the existing owner is set aside inside the transaction; before/after counts), so it runs on a test project that has data. Test project: ALL SECURITY CHECKS PASSED, row counts identical before and after.
+- Plain errors: the supabase port's `plainDbError` shows our refusals (P0001) as written; any other database error becomes "Something went wrong. Try again." (or "Please log in again." for 42501/PGRST3xx), and only the code goes to the console. Test: `src/ports/supabase/errors.test.ts`.
+- Owner browsers verified on the test project: 5.
+- Tests: `npx vitest run` → 71 passed; `npx tsc -b` clean; build OK.
+
 ## Contract change requests
 <!-- Append: date · session · what is needed (table / function / port / shared component / package) · why · Main's decision -->
 - 2026-12-16 · D · `repairs.save`: make `cost` optional (`number | null` = keep the old cost) · editing a repair's name now makes the owner type the cost again, because the screen never loads the old cost (T1) · Main: pending
