@@ -21,7 +21,7 @@ export default function MyDayPage() {
       {!data || !sales || !t ? <Loading error={error} /> : (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <StatTile label="Bills today" value={t.bills} money={false} sub={`${t.items} items`} />
+            <StatTile label="Bills today" value={t.bills} money={false} sub={`${t.items} ${t.items === 1 ? 'item' : 'items'}`} />
             <StatTile label="Total billed" value={t.sales} />
           </div>
           <Card className="mt-3 grid grid-cols-3 gap-2 p-3 text-center">
